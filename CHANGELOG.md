@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A client may send the `x-wavix-mcp-source` header to name the plugin it connects through. The server logs the value once per session at `initialize`, sends it to usage analytics as the event property `wavix_mcp_source`, sets it once on the person as `wavix_mcp_first_source`, and ignores a missing or malformed one; it never changes the tools a connection gets.
+
 ## [1.4.3] - 2026-11-23
 
 ### Changed

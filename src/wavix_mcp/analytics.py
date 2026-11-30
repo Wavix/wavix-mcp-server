@@ -18,8 +18,9 @@ from posthog.mcp import McpAnalytics, MCPAnalyticsOptions, UserIdentity, get_req
 from posthog.mcp import instrument as instrument_fastmcp
 from posthog.mcp.types import PostHogCaptureEvent
 
+from .attribution import INVALID_SOURCE, SOURCE_HEADER, parse_source
 from .confirmation import NO_CALLER_MESSAGE, PREVIEW_FAILED_MESSAGE
-from .scope_filter import ScopeDeniedError, oauth_token
+from .scope_filter import ScopeDeniedError, oauth_subject
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +52,8 @@ _RESPONSE_MISMATCH_PREFIX = "Output validation error:"
 _REFUSED_RESULT_CLASS = "Error"
 _VALIDATION_ERROR_CLASS = "ValidationError"
 _TOOL_CALL_EVENT = "$mcp_tool_call"
+EVENT_PROPERTY = "wavix_mcp_source"
+PERSON_PROPERTY = "wavix_mcp_first_source"
 
 
 def _subclass_names(base: type[BaseException]) -> frozenset[str]:
@@ -107,6 +110,16 @@ def _before_send(event: PostHogCaptureEvent) -> PostHogCaptureEvent:
     return event
 
 
+def _event_properties(request: dict[str, Any], extra: Any) -> dict[str, Any] | None:
+    headers = get_request_headers(extra)
+    if headers is None:
+        return None
+    source = parse_source(headers.get(SOURCE_HEADER))
+    if source is None or source == INVALID_SOURCE:
+        return None
+    return {EVENT_PROPERTY: source, "$set_once": {PERSON_PROPERTY: source}}
+
+
 def _server_build() -> str | None:
     try:
         version = importlib.metadata.version(PACKAGE_NAME)
@@ -114,14 +127,6 @@ def _server_build() -> str | None:
         return None
     sha = os.getenv(BUILD_SHA_ENV, "").strip()[:SHORT_SHA_LENGTH]
     return f"{version}+{sha}" if sha else version
-
-
-def _oauth_subject() -> str | None:
-    token = oauth_token()
-    if token is None:
-        return None
-    subject = (token.claims or {}).get("sub")
-    return subject if isinstance(subject, str) and subject else None
 
 
 @dataclass
@@ -140,7 +145,7 @@ class _IdentityResolver:
         self._pending: dict[str, asyncio.Task[None]] = {}
 
     async def __call__(self, request: dict[str, Any], extra: Any) -> UserIdentity | None:
-        subject = _oauth_subject()
+        subject = oauth_subject()
         if subject is not None:
             return UserIdentity(distinct_id=subject)
         headers = get_request_headers(extra) or {}
@@ -285,6 +290,7 @@ def instrument(mcp: FastMCP, *, base_url: str) -> _AnalyticsHandle | None:
                 server_build=_server_build(),
                 before_send=_before_send,
                 identify=resolver,
+                event_properties=_event_properties,
             ),
         )
     except Exception:

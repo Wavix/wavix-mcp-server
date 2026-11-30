@@ -17,6 +17,7 @@ The fastest way to use this MCP server is the **hosted endpoint** at `https://mc
 - [Examples](#examples)
 - [Tools](#tools) → [full catalogue in TOOLS.md](TOOLS.md)
 - [Choosing toolsets](#choosing-toolsets)
+- [Plugin attribution](#plugin-attribution)
 - [Resources](#resources)
 - [Authentication](#authentication) ([best practices](#best-practices), [if a token is compromised](#if-a-token-is-compromised))
 - [Troubleshooting](#troubleshooting)
@@ -479,6 +480,23 @@ https://mcp.wavix.com/mcp?toolsets=numbers,messaging
 - The instructions the server sends to the client describe only the selected toolsets.
 
 The tools of each toolset are listed under [Toolsets](#toolsets) above.
+
+## Plugin attribution
+
+A client may send the header `x-wavix-mcp-source: <name>` to say which plugin or integration it connects through. The name is lowercase letters, digits and dashes, up to 64 characters, starting with a letter or digit. The server records the value in its logs and usage analytics. A missing or malformed value is ignored and never changes the tools a connection gets. `cursor-plugin` and the other `*-plugin` values are reserved for the Wavix plugins; an integration of your own picks another name.
+
+Example:
+
+```json
+{
+  "mcpServers": {
+    "wavix": {
+      "url": "https://mcp.wavix.com/mcp",
+      "headers": {"x-wavix-mcp-source": "my-integration"}
+    }
+  }
+}
+```
 
 ## Resources
 
