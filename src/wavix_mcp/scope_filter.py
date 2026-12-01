@@ -41,6 +41,14 @@ def oauth_token():
     return token
 
 
+def oauth_subject() -> str | None:
+    token = oauth_token()
+    if token is None:
+        return None
+    subject = (token.claims or {}).get("sub")
+    return subject if isinstance(subject, str) and subject else None
+
+
 def _granted_scopes(token) -> set[str]:
     granted = set(token.scopes or [])
     claim = (token.claims or {}).get("scope")

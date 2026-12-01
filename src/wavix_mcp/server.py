@@ -20,6 +20,7 @@ from fastmcp.utilities.openapi.models import HTTPRoute
 from mcp.types import ToolAnnotations
 
 from . import analytics, scopes
+from .attribution import SourceLogMiddleware
 from .auth import build_auth_provider, mcp_path
 from .confirmation import (
     ALWAYS_CONFIRMED,
@@ -890,6 +891,7 @@ def build_server() -> FastMCP:
     tool_routes = {**_TOOL_ROUTES, **_HAND_TOOL_ROUTES}
     tool_toolsets = _resolve_toolsets(spec)
     mcp.add_middleware(ToolsetFilterMiddleware(tool_toolsets, _spec_toolsets(spec)))
+    mcp.add_middleware(SourceLogMiddleware())
     _require_gated_tools(_CONFIRMED_TOOLS)
     _warn_on_never_gated_tools(tool_routes)
     mcp.add_middleware(ScopeFilterMiddleware(tool_routes))
