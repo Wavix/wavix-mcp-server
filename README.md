@@ -483,7 +483,7 @@ The tools of each toolset are listed under [Toolsets](#toolsets) above.
 
 ## Plugin attribution
 
-A client may send the header `x-wavix-mcp-source: <name>` to say which plugin or integration it connects through. The name is lowercase letters, digits and dashes, up to 64 characters, starting with a letter or digit. The server records the value in its logs and usage analytics. A missing or malformed value is ignored and never changes the tools a connection gets. `cursor-plugin` and the other `*-plugin` values are reserved for the Wavix plugins; an integration of your own picks another name.
+A client may send the header `x-wavix-mcp-source: <name>` to say which plugin or integration it connects through. The name is letters, digits and dashes, up to 64 characters, starting with a letter or digit; it is case-insensitive and recorded in lowercase. The value is self-reported by the client and not verified. The server records it in its logs and usage analytics. A missing or malformed value is ignored and never changes the tools a connection gets. `cursor-plugin` and the other `*-plugin` values are reserved for the Wavix plugins; an integration of your own picks another name.
 
 Example:
 

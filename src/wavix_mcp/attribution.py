@@ -1,5 +1,3 @@
-"""Record which plugin a connection came from, read from the ``x-wavix-mcp-source`` header."""
-
 import logging
 import re
 
@@ -12,7 +10,8 @@ logger = logging.getLogger(__name__)
 
 SOURCE_HEADER = "x-wavix-mcp-source"
 SOURCE_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-INVALID_SOURCE = "invalid"
+INVALID_SOURCE = "<invalid>"
+NO_SOURCE = "<none>"
 
 
 def parse_source(raw: str | None) -> str | None:
@@ -36,7 +35,7 @@ class SourceLogMiddleware(Middleware):
         try:
             logger.info(
                 "MCP session initialized: source=%s account=%s",
-                request_source() or "none",
+                request_source() or NO_SOURCE,
                 oauth_subject() or "-",
             )
         except Exception:

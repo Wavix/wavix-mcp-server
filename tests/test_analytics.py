@@ -716,6 +716,15 @@ def test_event_properties_with_a_malformed_source():
     assert analytics._event_properties({}, extra) is None
 
 
+def test_event_properties_keep_a_source_named_like_the_sentinel():
+    extra = _extra(None, {"x-wavix-mcp-source": "invalid"})
+
+    assert analytics._event_properties({}, extra) == {
+        "wavix_mcp_source": "invalid",
+        "$set_once": {"wavix_mcp_first_source": "invalid"},
+    }
+
+
 def test_event_properties_outside_http():
     assert analytics._event_properties({}, None) is None
 

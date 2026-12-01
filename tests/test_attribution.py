@@ -55,12 +55,14 @@ def _initialize(caplog, headers):
         ("cursor-plugin", "cursor-plugin"),
         (" Cursor-Plugin ", "cursor-plugin"),
         ("a" * 64, "a" * 64),
+        ("invalid", "invalid"),
+        ("none", "none"),
         (None, None),
         ("   ", None),
-        ("bad value", "invalid"),
-        ("-x", "invalid"),
-        ("cursor_plugin", "invalid"),
-        ("a" * 65, "invalid"),
+        ("bad value", "<invalid>"),
+        ("-x", "<invalid>"),
+        ("cursor_plugin", "<invalid>"),
+        ("a" * 65, "<invalid>"),
     ],
 )
 def test_parse_source(raw, expected):
@@ -75,8 +77,9 @@ def test_request_source_outside_http():
     ("headers", "logged"),
     [
         ({"x-wavix-mcp-source": "cursor-plugin"}, "source=cursor-plugin account=-"),
-        (None, "source=none account=-"),
-        ({"x-wavix-mcp-source": "<script>"}, "source=invalid account=-"),
+        (None, "source=<none> account=-"),
+        ({"x-wavix-mcp-source": "none"}, "source=none account=-"),
+        ({"x-wavix-mcp-source": "<script>"}, "source=<invalid> account=-"),
     ],
 )
 def test_initialize_logs_the_source_and_keeps_the_tools(upstream, caplog, headers, logged):
