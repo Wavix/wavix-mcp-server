@@ -70,7 +70,7 @@ def upstream(monkeypatch):
         kwargs["client"]._transport = httpx.MockTransport(counter)
         return original(cls, *args, **kwargs)
 
-    monkeypatch.setattr(server, "OPENAPI_URL", str(SPEC))
+    monkeypatch.setattr(server, "spec_text", lambda: SPEC.read_text(encoding="utf-8"))
     monkeypatch.setattr(FastMCP, "from_openapi", classmethod(from_openapi))
     return counter
 

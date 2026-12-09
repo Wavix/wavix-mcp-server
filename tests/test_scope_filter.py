@@ -1,4 +1,4 @@
-"""Tool-list filtering and call gating by OAuth scope (DEV-11668)."""
+"""Tool-list filtering and call gating by OAuth scope."""
 
 import asyncio
 from types import SimpleNamespace

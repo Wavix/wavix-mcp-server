@@ -18,7 +18,7 @@ UNRELEASED = re.compile(
     re.MULTILINE | re.DOTALL,
 )
 VISIBLE_PREFIX = "src/"
-VISIBLE_FILES = ("TOOLS.md", "README.md")
+GENERATED = ("src/wavix_mcp/spec/wavix-api.yaml", "TOOLS.md", "README.md")
 USAGE = "usage: release_check.py [--version | --notes | --notes-since <rev> | --published <file>]"
 
 
@@ -78,7 +78,7 @@ def check(root: Path) -> Result:
 
 
 def is_visible(path: str) -> bool:
-    return path.startswith(VISIBLE_PREFIX) or path in VISIBLE_FILES
+    return path.startswith(VISIBLE_PREFIX) and path not in GENERATED
 
 
 def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
@@ -86,8 +86,15 @@ def git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
 
 
 def notes_since(rev: str, root: Path) -> int:
-    diff = git(root, "diff", "--name-only", "--no-renames", rev, "HEAD")
-    base = git(root, "show", f"{rev}:CHANGELOG.md")
+    known = git(root, "rev-parse", "--verify", "--quiet", f"{rev}^{{commit}}")
+    if known.returncode:
+        print(f"release-check: unknown revision {rev}", file=sys.stderr)  # pr-ready: keep
+        return 2
+    if git(root, "cat-file", "-e", f"{rev}:./CHANGELOG.md").returncode:
+        print(f"release-check: no CHANGELOG.md at {rev}, new service")  # pr-ready: keep
+        return 0
+    diff = git(root, "diff", "--name-only", "--no-renames", "--relative", rev, "HEAD")
+    base = git(root, "show", f"{rev}:./CHANGELOG.md")
     for failed in (diff, base):
         if failed.returncode:
             print(f"release-check: {failed.stderr.strip()}", file=sys.stderr)

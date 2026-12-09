@@ -80,7 +80,7 @@ def _toolset_sections(text, level):
 def test_lists_each_toolset_with_its_tools(monkeypatch):
     from wavix_mcp import server
 
-    monkeypatch.setattr(server, "OPENAPI_URL", str(_FIXTURE_SPEC))
+    monkeypatch.setattr(server, "spec_text", lambda: _FIXTURE_SPEC.read_text(encoding="utf-8"))
     spec = gen.load_spec()
     groups = gen._collect_groups(spec, gen._server_tool_names())
     toolsets = gen._collect_toolsets(groups, gen._resolve_toolsets(spec))

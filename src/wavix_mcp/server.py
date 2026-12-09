@@ -32,11 +32,11 @@ from .docs import register_api_spec, register_docs
 from .instructions import build_instructions, require_fragments
 from .scope_filter import ScopeFilterMiddleware
 from .secret_redaction import SecretRedactionMiddleware, secret_field_for_tool
+from .spec import spec_text
 from .toolsets import ToolsetFilterMiddleware
 
 logger = logging.getLogger(__name__)
 
-OPENAPI_URL = "https://wavix.github.io/wavix-openapi/wavix-api.yaml"
 
 _CC_TRANSLATE = dict.fromkeys(
     cp for cp in [*range(0x00, 0x20), *range(0x7F, 0xA0)] if cp not in (0x09, 0x0A, 0x0D)
@@ -110,22 +110,7 @@ def _clean_yaml_text(text: str) -> str:
 
 
 def load_spec() -> dict[str, Any]:
-    if OPENAPI_URL.startswith("http://") or OPENAPI_URL.startswith("https://"):
-        response = httpx.get(
-            OPENAPI_URL,
-            timeout=60,
-            headers={
-                # Force revalidation on every process start to avoid stale intermediary caches.
-                "Cache-Control": "no-cache",
-                "Pragma": "no-cache",
-            },
-        )
-        response.raise_for_status()
-        raw = response.text
-    else:
-        with open(OPENAPI_URL, encoding="utf-8") as f:
-            raw = f.read()
-    spec = yaml.safe_load(_clean_yaml_text(raw))
+    spec = yaml.safe_load(_clean_yaml_text(spec_text()))
     # Resolve $ref / allOf so FastMCP can flatten body schemas into named tool params.
     return jsonref.replace_refs(spec, proxies=False, lazy_load=False)
 
@@ -873,12 +858,12 @@ def build_server() -> FastMCP:
         mcp_component_fn=_xmcp_component_fn,
     )
     if _UNANNOTATED:
-        # Loud on purpose. The spec is meant to be the single source for these
-        # (DEV-11628 DD-003), so a fallback that fires silently would let the
+        # Loud on purpose. The spec is meant to be the single source for these,
+        # so a fallback that fires silently would let the
         # gap sit forever behind plausible-looking hints.
         logger.warning(
             "%d operation(s) carry no x-mcp; their tool hints were derived from the "
-            "HTTP method. Annotate them in services/wavix-openapi. First few: %s",
+            "HTTP method. Annotate them in the OpenAPI spec. First few: %s",
             len(_UNANNOTATED),
             ", ".join(sorted(_UNANNOTATED)[:5]),
         )

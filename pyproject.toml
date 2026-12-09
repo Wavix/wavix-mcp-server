@@ -1,6 +1,6 @@
 [project]
 name = "wavix-mcp-server"
-version = "1.4.3"
+version = "1.4.4"
 description = "Hosted MCP server for the Wavix telecom platform, generated from the Wavix OpenAPI spec."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -60,7 +60,7 @@ package-dir = { "" = "src" }
 where = ["src"]
 
 [tool.setuptools.package-data]
-wavix_mcp = ["tool_descriptions.yaml"]
+wavix_mcp = ["spec/*.yaml", "tool_descriptions.yaml"]
 
 [tool.ruff]
 line-length = 100

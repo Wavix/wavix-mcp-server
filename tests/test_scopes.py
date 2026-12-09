@@ -1,4 +1,4 @@
-"""Scope-to-route decision, mirrored from the API gateway (DEV-11668)."""
+"""Scope-to-route decision, mirrored from the API gateway."""
 
 import pytest
 

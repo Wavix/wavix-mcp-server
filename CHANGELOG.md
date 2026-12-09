@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.4] - 2026-12-09
+
+### Changed
+
+- The hosted server serves the API spec it was released with, bundled in the package, instead of fetching it at startup.
+- The startup warning that lists operations without tool hints now points to the OpenAPI spec.
+
 ## [1.4.3] - 2026-11-23
 
 ### Changed
@@ -187,7 +194,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invoice download and 10DLC evidence upload are excluded from the tool surface.
 - The OAuth issuer is advertised without an RFC 8414-breaking trailing slash.
 
-[Unreleased]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.3...HEAD
+[Unreleased]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.4...HEAD
+[1.4.4]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.0...v1.4.1

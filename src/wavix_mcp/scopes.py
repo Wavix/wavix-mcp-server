@@ -2,9 +2,7 @@
 
 The tools this server exposes are the Wavix public API, and the gateway decides
 per request whether a granted OAuth scope set may reach a given path+method
-(mono: services/auth-service .../auth-public/auth-public-scopes.service.ts,
-AuthPublicScopesService, plus the OAuth path in auth-public.service.ts that
-builds a synthetic scoped key from the grant). This module reproduces that
+(for an OAuth token it builds a synthetic scoped key from the grant). This module reproduces that
 decision so the server can hide a tool the gateway would reject for the
 connecting token instead of listing it and letting the call fail with 403.
 

@@ -6,10 +6,11 @@ import time
 import httpx
 from fastmcp import FastMCP
 
+from .spec import spec_text
+
 logger = logging.getLogger(__name__)
 
 LLMS_URL = "https://docs.wavix.com/llms.txt"
-OPENAPI_SPEC_URL = "https://wavix.github.io/wavix-openapi/wavix-api.yaml"
 LINE_RE = re.compile(r"^- \[(?P<title>.+?)\]\((?P<url>.+?)\): (?P<desc>.+)$")
 DESC_MAX = 200
 TTL = 3600
@@ -88,4 +89,4 @@ def register_api_spec(mcp: FastMCP, client: httpx.AsyncClient) -> None:
         mime_type="application/x-yaml",
     )
     async def fetch_spec() -> str:
-        return await _cached_get(client, OPENAPI_SPEC_URL)
+        return spec_text()

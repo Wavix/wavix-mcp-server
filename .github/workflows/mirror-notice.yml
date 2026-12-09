@@ -1,0 +1,19 @@
+name: Mirror notice
+
+on:
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  notice:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Comment and close
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY" --body "This repository is a read-only mirror of the internal Wavix repository; pull requests are not merged here. Send feedback to <support@wavix.com>; see CONTRIBUTING.md."
+          gh pr close "${{ github.event.pull_request.number }}" --repo "$GITHUB_REPOSITORY"

@@ -1,5 +1,5 @@
 """The reconcile warning fires on genuine scope-table drift, not on the
-API-key tools that are intentionally outside the OAuth scope model (DEV-11668)."""
+API-key tools that are intentionally outside the OAuth scope model."""
 
 import logging
 

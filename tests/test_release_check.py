@@ -180,7 +180,7 @@ def test_notes_since_heading_only_fails(tmp_path, capsys):
 
 
 def test_notes_since_visible_change_without_note_fails(tmp_path):
-    for path in ("src/wavix_mcp/server.py", "TOOLS.md", "README.md"):
+    for path in ("src/wavix_mcp/server.py", "src/wavix_mcp/spec.py"):
         root = tmp_path / path.replace("/", "_")
         root.mkdir()
         repo = committed_repo(root)
@@ -231,3 +231,54 @@ def test_published_equal_passes(tmp_path):
     body = tmp_path / "published.md"
     body.write_text("- A, wrapped here.\n- B.\n")
     assert rc.main(["--published", str(body)], repo) == 0
+
+
+def test_notes_since_new_service(tmp_path, capsys):
+    repo = tmp_path
+    git(repo, "init", "-q", "-b", "main")
+    (repo / "x.txt").write_text("x\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "first")
+    first = git(repo, "rev-parse", "HEAD").strip()
+    fixture(repo)
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "second")
+    assert rc.main(["--notes-since", first], repo) == 0
+    assert "no CHANGELOG.md at" in capsys.readouterr().out
+
+
+def test_generated_files_need_no_note(tmp_path):
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    repo = committed_repo(tmp_path / "a", pending="")
+    first = git(repo, "rev-parse", "HEAD").strip()
+    for path in ("src/wavix_mcp/spec/wavix-api.yaml", "TOOLS.md", "README.md"):
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("changed\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "generated")
+    assert rc.main(["--notes-since", first], repo) == 0
+
+    other = committed_repo(tmp_path / "b", pending="")
+    commit_change(other, "src/wavix_mcp/server.py")
+    assert rc.main(["--notes-since", "HEAD^1"], other) == 1
+
+
+def test_notes_since_package_in_a_subdirectory(tmp_path):
+    repo = tmp_path / "repo"
+    pkg = repo / "svc"
+    pkg.mkdir(parents=True)
+    fixture(pkg, log=changelog(pending="- Existing note."))
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "base")
+    base = git(repo, "rev-parse", "HEAD").strip()
+    (pkg / "src").mkdir()
+    (pkg / "src" / "x.py").write_text("changed\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "change")
+    assert rc.main(["--notes-since", base], pkg) == 1
+    (pkg / "CHANGELOG.md").write_text(changelog(pending="- Existing note.\n- New note."))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "note")
+    assert rc.main(["--notes-since", base], pkg) == 0

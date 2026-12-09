@@ -1,16 +1,12 @@
 # Contributions
 
-This repository is **source-available** under the [MIT License](LICENSE), but it is **not open to external contributions**. The Wavix MCP server is maintained by Wavix engineering, and the public catalogue you see here mirrors the canonical source maintained internally.
+This repository is **source-available** under the [MIT License](LICENSE), but it is **not open to external contributions**. The Wavix MCP server is maintained by Wavix engineering, and this repository is a **read-only mirror** of the internal repository where it is developed.
 
 ## What this means
 
 - **Pull requests are not accepted.** Any PR opened against this repository will be closed automatically. You are welcome to fork the repository under the terms of the MIT License, but changes will not be merged upstream.
 - **GitHub Issues and Discussions are disabled.** This keeps the repository as a read-only documentation surface.
 - **There is no public roadmap or backlog here.** Roadmap decisions are driven by the Wavix product team.
-
-## Changes made by maintainers
-
-A change to `src/`, `TOOLS.md` or `README.md` changes what users see, so it needs a bullet under `## [Unreleased]` in `CHANGELOG.md`, in the Added, Changed, Deprecated, Removed or Fixed subsection. Write it for an external reader and leave out internal ticket IDs. The `release-notes` CI job fails a pull request that lacks one; run `python scripts/release_check.py --notes-since <base>` locally to check.
 
 ## How to give feedback
 
