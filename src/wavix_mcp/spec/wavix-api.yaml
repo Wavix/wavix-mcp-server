@@ -10,7 +10,7 @@ info:
     name: Wavix
     url: https://wavix.com
     email: support@wavix.com
-  version: 3.3.2
+  version: 3.7.1
 servers:
   - url: https://api.wavix.com
     description: https://api.wavix.com
@@ -1146,8 +1146,10 @@ paths:
                 ids:
                   type: array
                   description: Phone numbers to add to the cart.
+                  minItems: 1
                   items:
                     type: string
+                    pattern: ^[0-9]{6,15}$
                   example:
                     - '541139862174'
                     - '541139862175'
@@ -1197,7 +1199,18 @@ paths:
                       sms_enabled: false
                       sms_price: 0
         '400':
-          $ref: '#/components/responses/BadRequestErrorResponse'
+          description: Returns when `ids` is missing or empty, or a phone number in it isn't 6 to 15 digits. The cart isn't changed.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                invalid_ids:
+                  summary: Invalid phone number IDs
+                  value:
+                    success: false
+                    message: Missing or invalid parameter ids
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -1309,6 +1322,7 @@ paths:
               properties:
                 ids:
                   type: array
+                  minItems: 1
                   items:
                     type: string
                   description: Phone numbers to remove from the cart.
@@ -1328,7 +1342,18 @@ paths:
                   value:
                     success: true
         '400':
-          $ref: '#/components/responses/BadRequestErrorResponse'
+          description: Returns when `ids` is missing or empty. The cart isn't changed.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                invalid_ids:
+                  summary: Missing phone number IDs
+                  value:
+                    success: false
+                    message: Missing or invalid parameter ids
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -1370,6 +1395,7 @@ paths:
                 ids:
                   type: array
                   description: Phone numbers from the cart to purchase.
+                  minItems: 1
                   items:
                     type: string
                   example:
@@ -1390,7 +1416,18 @@ paths:
                   value:
                     success: true
         '400':
-          $ref: '#/components/responses/BadRequestErrorResponse'
+          description: Returns when `ids` is empty. No phone numbers are purchased.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                empty_ids:
+                  summary: Empty phone number list
+                  value:
+                    success: false
+                    message: Missing or invalid parameter ids
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -2269,6 +2306,10 @@ paths:
       summary: Retrieve a transcription
       description: Returns the transcription of the recorded call identified by `call_id`. Alias of the `transcription` endpoint.
       operationId: cdrs_transcriptions
+      x-mint:
+        href: /api-reference/cdrs/retrieve-a-transcription-1
+        metadata:
+          sidebarTitle: Retrieve a transcription
       security:
         - bearerAuth:
             - calls:read
@@ -2421,6 +2462,7 @@ paths:
       x-fern-sdk-group-name:
         - cdrs
       x-fern-sdk-method-name: listAll
+      x-fern-streaming: true
       x-mcp:
         readOnly: true
         destructive: false
@@ -2517,7 +2559,7 @@ paths:
             example: 25
       responses:
         '200':
-          description: Returns an NDJSON stream of CDRs, one record per line.
+          description: Returns the matching CDRs as an NDJSON stream, one CDR object per line. The example shows one line.
           headers:
             Content-Type:
               description: Media type of the response body. Always `application/x-ndjson`.
@@ -2537,11 +2579,19 @@ paths:
           content:
             application/x-ndjson:
               schema:
-                type: string
-                description: NDJSON stream of CDR records, one per line.
-              example: |-
-                {"charge":"0.0059","date":"2023-08-28T15:43:31.000Z","destination":"My trunk","disposition":"answered","duration":26,"forward_fee":"0.0","from":"13524815863","per_minute":"0.0059","to":"12565378257","uuid":"99df5ffd-962a-410f-bcce-d08f1f7f328c"}
-                {"charge":"0.00325","date":"2023-11-29T14:48:50.000Z","destination":"United States","disposition":"answered","duration":21,"from":"17182444444","per_minute":"0.0065","to":"18007009909","uuid":"aa566501-c591-4a8b-b3b9-cc1295398b72","forward_fee":"0.003"}
+                $ref: '#/components/schemas/CDR'
+              example:
+                call_id: 99df5ffd-962a-410f-bcce-d08f1f7f328c
+                charge: '0.0059'
+                date: '2023-08-28T15:43:31.000Z'
+                destination: My trunk
+                disposition: answered
+                duration: 26
+                forward_fee: '0.0'
+                from: '13524815863'
+                per_minute: '0.0059'
+                to: '12565378257'
+                uuid: 99df5ffd-962a-410f-bcce-d08f1f7f328c
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -2613,6 +2663,7 @@ paths:
           explode: true
           schema:
             type: string
+            format: uuid
             example: aa566501-c591-4a8b-b3b9-cc1295398b72
         - name: sip_trunks
           in: query
@@ -2679,7 +2730,18 @@ paths:
                       total: 101
                       total_pages: 5
         '400':
-          $ref: '#/components/responses/BadRequestErrorResponse'
+          description: Returns when a query parameter is invalid, for example when `call_uuid` isn't a UUID.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+              examples:
+                invalid_call_uuid:
+                  summary: Invalid call ID
+                  value:
+                    success: false
+                    message: Missing or invalid parameter call_uuid
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -2713,6 +2775,7 @@ paths:
           explode: false
           schema:
             type: string
+            format: uuid
             example: aa566501-c591-4a8b-b3b9-cc1295398b72
       responses:
         '200':
@@ -3885,7 +3948,7 @@ paths:
       x-fern-sdk-method-name: collect
       x-mcp:
         readOnly: false
-        destructive: false
+        destructive: true
         openWorld: true
         expose: true
         toolset: calls
@@ -4584,7 +4647,7 @@ paths:
       tags:
         - SMS and MMS
       summary: Send a message
-      description: Sends an SMS or MMS message. MMS is supported for U.S. numbers only. Track delivery using the returned `message_id` and the message status callback. The recipient must be opted in to receive messages from the account; sending to an opted-out number fails. Each message is charged to the account balance; `charge` in the response shows the amount.
+      description: Sends an SMS or MMS message. MMS is supported for U.S. numbers only. Track delivery using the returned `message_id` and the message status callback. The recipient must be opted in to receive messages from the account; sending to an opted-out number fails. Each message is charged to the account balance; `charge` in the response is `0.0` until the message is sent, so read the amount from the message later.
       operationId: sms_and_mms_messages_send
       security:
         - bearerAuth:
@@ -4911,6 +4974,7 @@ paths:
         - smsAndMms
         - messages
       x-fern-sdk-method-name: listAll
+      x-fern-streaming: true
       x-mcp:
         readOnly: true
         destructive: false
@@ -4987,7 +5051,7 @@ paths:
             example: sms
       responses:
         '200':
-          description: Returns an NDJSON stream of messages, one per line.
+          description: Returns the matching messages as an NDJSON stream, one message object per line. The example shows one line.
           headers:
             Content-Type:
               description: Media type of the response body. Always `application/x-ndjson`.
@@ -5007,11 +5071,26 @@ paths:
           content:
             application/x-ndjson:
               schema:
-                type: string
-                description: Newline-delimited JSON stream of messages.
-                example: |
-                  {"message_id":"3a525ca2-6909-4c72-9399-905adf7f3a74","message_type":"sms","from":"15072429497","to":"16419252149","direction":"outbound","status":"delivered"}
-                  {"message_id":"4b636ca3-7900-5d83-a400-016bf8f8f4b85","message_type":"sms","from":"15072429497","to":"16419252150","direction":"outbound","status":"delivered"}
+                $ref: '#/components/schemas/Message'
+              example:
+                message_id: 871b4eeb-f798-4105-be23-32df9e991456
+                message_type: sms
+                from: Wavix
+                to: '447537151866'
+                direction: outbound
+                mcc: '301'
+                mnc: '204'
+                message_body:
+                  text: Hi there, this a message from Wavix
+                  media: null
+                tag: Fall sale
+                status: delivered
+                segments: 1
+                charge: '0.01'
+                submitted_at: '2022-04-14T13:51:16.096Z'
+                sent_at: '2022-04-14T13:51:16.096Z'
+                delivered_at: '2022-04-14T13:51:16.096Z'
+                error_message: ''
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -10823,7 +10902,7 @@ paths:
       description: |-
         Sends a WhatsApp message from one of your registered senders to a recipient, and returns the message with its ID.
 
-        A message is either a template, named in `template`, or free-form, given in `content`. Send exactly one of the two. A template can be sent at any time. A free-form message can be sent only while the 24-hour service window of the recipient is open, that is, within 24 hours of the last message the recipient sent to the sender. A message sent with `content` is charged at the service rate. A template message is charged at its category's rate, inside the window too.
+        A message is either a template, named in `template`, or free-form, given in `content`. Send exactly one of the two. A template can be sent at any time. A free-form message can be sent only while the 24-hour service window of the recipient is open, that is, within 24 hours of the last message the recipient sent to the sender. A message sent with `content` is charged at the service rate. A template message is charged at its category's rate, inside the window too. A carousel is charged as one template message, whatever its number of cards.
 
         **Behavior:** Returns `201` with the new message. Poll `whatsapp_messages_get` for the delivery outcome. A repeat send with the same `idempotency_key` returns `200` with the original message and sends nothing. Returns `422` when `content` is sent and the service window is closed. The response then carries `service_window_closed_at`.
 
@@ -10873,6 +10952,56 @@ paths:
                   content:
                     type: text
                     text: Your order ships tomorrow morning.
+              image-carousel:
+                summary: Two-card image carousel
+                value:
+                  from: '+14155550100'
+                  to: '+447537151866'
+                  idempotency_key: weekly-picks-2026-w50-4821
+                  template:
+                    name: weekly_picks
+                    language: en
+                    placeholders:
+                      - Maria
+                    carousel:
+                      cards:
+                        - media_url: https://cdn.example.com/cards/sneakers.jpg
+                          placeholders:
+                            - 20%
+                          buttons:
+                            - type: url
+                              parameter: sku-1042
+                        - media_url: https://cdn.example.com/cards/backpack.png
+                          placeholders:
+                            - 15%
+                          buttons:
+                            - type: url
+                              parameter: sku-2210
+              video-carousel:
+                summary: Two-card video carousel
+                value:
+                  from: '+14155550100'
+                  to: '+447537151866'
+                  idempotency_key: weekly-picks-video-2026-w50-4821
+                  template:
+                    name: weekly_picks_video
+                    language: en
+                    placeholders:
+                      - Maria
+                    carousel:
+                      cards:
+                        - media_url: https://cdn.example.com/cards/sneakers.mp4
+                          placeholders:
+                            - 20%
+                          buttons:
+                            - type: url
+                              parameter: sku-1042
+                        - media_url: https://cdn.example.com/cards/backpack.mp4
+                          placeholders:
+                            - 15%
+                          buttons:
+                            - type: url
+                              parameter: sku-2210
         required: true
       responses:
         '200':
@@ -10916,7 +11045,7 @@ paths:
                       created_at: '2026-01-15T10:30:00.123Z'
                       service_window_open_until: '2026-01-16T09:15:00.000Z'
         '400':
-          description: 'The body is invalid: the JSON is malformed, a required field is missing, a field is unknown or has the wrong type, `from` or `to` isn''t a valid phone number, `idempotency_key` is longer than 128 characters or begins with `campaign:`, a `header` or `buttons` entry has a missing or unsupported field, a `content` field is over its limit, or both or neither of `template` and `content` are sent. The `errors` array lists each invalid field. If the JSON is malformed or nested deeper than 32 levels, `errors` is absent.'
+          description: 'The body is invalid: the JSON is malformed, a required field is missing, a field is unknown or has the wrong type, `from` or `to` isn''t a valid phone number, `idempotency_key` is longer than 128 characters or begins with `campaign:`, a `header` or `buttons` entry has a missing or unsupported field, a `content` field is over its limit, both or neither of `template` and `content` are sent, `carousel` doesn''t match the stored template (a missing or extra carousel, a wrong card count, a media link of the wrong kind, or a wrong number or blank value), the template body is longer than 1024 characters after its values are filled in (`message-text-too-long`), or a carousel card text is longer than 160 characters after its values are filled in (`carousel-card-text-too-long`). The `errors` array lists each invalid field. If the JSON is malformed or nested deeper than 32 levels, `errors` is absent.'
           content:
             application/problem+json:
               schema:
@@ -10962,6 +11091,58 @@ paths:
                     instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
                     error_class: permanent
                     error_code: INVALID_REQUEST
+                carousel-card-count:
+                  summary: A carousel has the wrong number of cards
+                  value:
+                    type: https://docs.wavix.com/errors/invalid-request
+                    title: Invalid Request
+                    status: 400
+                    detail: carousel needs 2 cards, got 1
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: permanent
+                    error_code: INVALID_REQUEST
+                    errors:
+                      - detail: needs 2 cards, got 1
+                        pointer: '#/template/carousel/cards'
+                carousel-card-media:
+                  summary: A card's media doesn't match the template
+                  value:
+                    type: https://docs.wavix.com/errors/invalid-request
+                    title: Invalid Request
+                    status: 400
+                    detail: 'card 2: media_url is a video, the template''s cards take an image'
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: permanent
+                    error_code: INVALID_REQUEST
+                    errors:
+                      - detail: is a video, the template's cards take an image
+                        pointer: '#/template/carousel/cards/1/media_url'
+                carousel-card-media-missing:
+                  summary: A card has no media link
+                  value:
+                    type: https://docs.wavix.com/errors/invalid-request
+                    title: Invalid Request
+                    status: 400
+                    detail: 'card 2: media_url is required'
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: permanent
+                    error_code: INVALID_REQUEST
+                    errors:
+                      - detail: is required
+                        pointer: '#/template/carousel/cards/1/media_url'
+                carousel-card-text-too-long:
+                  summary: A card's text is over 160 characters
+                  value:
+                    type: https://docs.wavix.com/errors/carousel-card-text-too-long
+                    title: Carousel Card Text Too Long
+                    status: 400
+                    detail: Carousel card text is too long (card 2)
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: permanent
+                    error_code: CAROUSEL_CARD_TEXT_TOO_LONG
+                    errors:
+                      - detail: must keep the filled text within 160 characters
+                        pointer: '#/template/carousel/cards/1/placeholders'
         '401':
           $ref: '#/components/responses/WhatsAppUnauthorizedResponse'
         '402':
@@ -10984,7 +11165,7 @@ paths:
                     error_class: permanent
                     error_code: CAPABILITY_MISSING
         '404':
-          description: WhatsApp isn't available for your account or isn't enabled yet, or `from` doesn't match one of your senders.
+          description: WhatsApp isn't available for your account or isn't enabled yet, `from` doesn't match one of your senders, or the request sends `template.carousel` and Wavix has no stored template for `template.name` and `template.language` (a template approved in the last few minutes may not be synced yet).
           content:
             application/problem+json:
               schema:
@@ -11020,6 +11201,32 @@ paths:
                     instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
                     error_class: permanent
                     error_code: SENDER_NOT_FOUND
+                template-not-found:
+                  summary: A carousel request names a template Wavix hasn't stored
+                  value:
+                    type: https://docs.wavix.com/errors/template-not-found
+                    title: Template Not Found
+                    status: 404
+                    detail: Template not found
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: permanent
+                    error_code: TEMPLATE_NOT_FOUND
+        '409':
+          description: The request names a stored carousel template that isn't approved for sending.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppProblem'
+              examples:
+                template-not-approved:
+                  value:
+                    type: https://docs.wavix.com/errors/template-not-approved
+                    title: Template Not Approved
+                    status: 409
+                    detail: The template is not approved for sending.
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: permanent
+                    error_code: TEMPLATE_NOT_APPROVED
         '413':
           description: The request body is over 64 KiB.
           content:
@@ -11038,7 +11245,7 @@ paths:
                     error_class: permanent
                     error_code: PAYLOAD_TOO_LARGE
         '422':
-          description: 'The message can''t be sent, and nothing is sent or charged. `error_code` names the cause. `SERVICE_WINDOW_CLOSED`: the recipient hasn''t messaged this sender in the last 24 hours, so `content` can''t be sent; send a template instead. `DESTINATION_NOT_PRICED`: no WhatsApp rate is set for the recipient''s country and the message category. `RECIPIENT_OPTED_OUT`: the template is a marketing template, and the recipient opted out of marketing messages from this sender. A recipient opts out by replying STOP, QUIT, or UNSUBSCRIBE, by turning marketing messages off in WhatsApp, or by blocking the sender or the template.'
+          description: 'The message can''t be sent, and nothing is sent or charged. `error_code` names the cause. `SERVICE_WINDOW_CLOSED`: the recipient hasn''t messaged this sender in the last 24 hours, so `content` can''t be sent; send a template instead. `DESTINATION_NOT_PRICED`: no WhatsApp rate is set for the recipient''s country and the message category. `RECIPIENT_OPTED_OUT`: the template is a marketing template, and the recipient opted out of marketing messages from this sender. A recipient opts out by replying STOP, QUIT, or UNSUBSCRIBE, by turning marketing messages off in WhatsApp, or by blocking the sender or the template. `TEMPLATE_INVALID`: the template is a carousel whose stored cards Wavix can''t read (for example, no cards, a card without an image or video header, or components Wavix can''t decode); fix the template in WhatsApp Manager and wait for the sync.'
           content:
             application/problem+json:
               schema:
@@ -11075,6 +11282,16 @@ paths:
                     instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
                     error_class: permanent
                     error_code: RECIPIENT_OPTED_OUT
+                template-invalid:
+                  summary: The stored carousel template can't be read
+                  value:
+                    type: https://docs.wavix.com/errors/template-invalid
+                    title: Template Invalid
+                    status: 422
+                    detail: template "weekly_picks" has an unreadable carousel
+                    instance: 3a525ca2-6909-4c72-9399-905adf7f3a74
+                    error_class: invalid_template
+                    error_code: TEMPLATE_INVALID
         '429':
           $ref: '#/components/responses/WhatsAppTooManyRequestsResponse'
         '500':
@@ -12610,6 +12827,44 @@ webhooks:
                       message_uuid: 3a525ca2-6909-4c72-9399-905adf7f3a74
                     referral: null
                     service_window_open_until: '2026-10-22T08:30:00Z'
+              received-carousel-card-reply:
+                summary: A customer tapped a quick reply on a carousel card
+                value:
+                  id: evt_4c6e8a0b2d4f4a1c9e3b5d7f9a1c3e5b
+                  type: whatsapp.message.received
+                  timestamp: '2026-12-11T09:15:00.123456Z'
+                  data:
+                    message_uuid: 6b2f8d14-3c7a-4e91-a5d0-8f1c2e4b7a36
+                    from: '+447537151866'
+                    to: '+14155550100'
+                    profile_name: Jane Smith
+                    content:
+                      type: button_reply
+                      button_reply:
+                        id: card-2-button-1
+                        title: Interested
+                    context:
+                      message_uuid: e1c7a9f3-5d28-4b6e-9a04-2f8d6c3b1e75
+                    referral: null
+                    service_window_open_until: '2026-12-12T09:15:00Z'
+              received-text-from-username-sender:
+                summary: A customer who hides their phone number wrote to you
+                value:
+                  id: evt_8a1d3c5e7f9b4d2a6c8e0f1a3b5c7d05
+                  type: whatsapp.message.received
+                  timestamp: '2026-12-17T16:06:48.123456Z'
+                  data:
+                    message_uuid: 4e7b2a91-6c3d-4f58-8a0e-1d9c5b3f7a62
+                    from: +US.1964003791234813
+                    to: '+14155550100'
+                    profile_name: Meta BSUID Pinger
+                    username: meta.bsuid.pinger
+                    content:
+                      type: text
+                      text: hello
+                    context: null
+                    referral: null
+                    service_window_open_until: '2026-12-18T16:06:48Z'
               received-text-from-ad:
                 summary: A customer wrote after tapping a click-to-WhatsApp ad
                 value:
@@ -13764,6 +14019,7 @@ components:
         - ip_restrict
         - didinfo_enabled
         - call_restrict
+        - cost_limit
         - channels_restrict
         - rewrite_enabled
         - transcription_enabled
@@ -13832,7 +14088,6 @@ components:
         cost_limit:
           type: boolean
           description: Indicates if the max cost limit for an outbound call limit is activated for the SIP trunk.
-          default: false
           example: true
         max_call_cost:
           type: number
@@ -16832,7 +17087,7 @@ components:
           example: '447537151866'
         carrier_fees:
           type: string
-          description: Carrier fees for the message in USD.
+          description: Carrier fees for the message in USD. For outbound messages, `0.0` until the message is sent. For SMS to some US carriers, the fees can increase when the delivery receipt arrives.
           format: float
           example: '0.0'
         direction:
@@ -16868,7 +17123,7 @@ components:
           example: 1
         charge:
           type: string
-          description: Total charge for the message in USD.
+          description: Total charge for the message in USD. For outbound messages, `0.0` until the message is sent. For SMS to some US carriers, a surcharge can be added when the delivery receipt arrives.
           example: '0.01'
         submitted_at:
           type: string
@@ -16968,11 +17223,11 @@ components:
           type:
             - string
             - 'null'
-          description: Mobile carrier fees in USD.
+          description: Mobile carrier fees in USD. For outbound messages, `0.0` until the message is sent. For SMS to some US carriers, the fees can increase when the delivery receipt arrives.
           example: '0.0'
         charge:
           type: string
-          description: Total charge for the message in USD.
+          description: Total charge for the message in USD. For outbound messages, `0.0` until the message is sent. For SMS to some US carriers, a surcharge can be added when the delivery receipt arrives.
           example: '0.0'
         direction:
           type: string
@@ -17131,7 +17386,7 @@ components:
           example: 1
         charge:
           type: string
-          description: Total charge for the message in USD.
+          description: Total charge for the message in USD. For outbound messages, `0.0` until the message is sent. For SMS to some US carriers, a surcharge can be added when the delivery receipt arrives.
           example: '0.01'
         submitted_at:
           type: string
@@ -17160,7 +17415,7 @@ components:
           type:
             - string
             - 'null'
-          description: Mobile carrier fees in USD.
+          description: Mobile carrier fees in USD. For outbound messages, `0.0` until the message is sent. For SMS to some US carriers, the fees can increase when the delivery receipt arrives.
           example: '0.0'
     TenDLCBrandEntityType:
       title: TenDLCBrandEntityType
@@ -21609,7 +21864,7 @@ components:
             - `location` — A location the person who sent the message shared. Its coordinates aren't returned yet.
             - `contacts` — One or more contact cards. Its details aren't returned yet.
             - `reaction` — An emoji reaction to a message. The emoji isn't returned yet.
-            - `button_reply` — The person who sent the message tapped a button. The button isn't returned yet.
+            - `button_reply` — The person who sent the message tapped a button. The button isn't returned yet. The `whatsapp.message.received` event carries it in `content.button_reply`.
             - `list_reply` — The person who sent the message picked an item from a list. The item isn't returned yet.
             - `flow_response` — The person who sent the message submitted a WhatsApp Flow. The answers aren't returned yet.
             - `unsupported` — Any other kind of message.
@@ -21661,6 +21916,7 @@ components:
             - `SERVICE_UNAVAILABLE` — The provider was unavailable and couldn't take the message. Sending it again later can help.
             - `MESSAGE_EXPIRED` — The message expired before it was delivered.
             - `DELIVERY_FAILED` — The message wasn't delivered, and the cause isn't one of the other codes.
+            - `DESTINATION_NOT_PRICED` — Messages to this country aren't priced for your account. Contact Wavix support.
           enum:
             - RECIPIENT_NOT_ON_WHATSAPP
             - RECIPIENT_OPTED_OUT
@@ -21675,6 +21931,7 @@ components:
             - SERVICE_UNAVAILABLE
             - MESSAGE_EXPIRED
             - DELIVERY_FAILED
+            - DESTINATION_NOT_PRICED
           example: RECIPIENT_NOT_ON_WHATSAPP
         subcode:
           type:
@@ -21703,6 +21960,9 @@ components:
             - `MEDIA_UNSUPPORTED` — With `DELIVERY_FAILED`. WhatsApp doesn't support the media file or its format.
             - `MEDIA_INVALID` — With `DELIVERY_FAILED`. The media file couldn't be read or uploaded.
             - `CONTENT_BLOCKED` — With `DELIVERY_FAILED`. WhatsApp blocked the content for a policy violation.
+            - `CONTACT_VALUE_MISSING` — With `INVALID_TEMPLATE_PARAMETERS`. The contact has no value for one of the template's variables.
+            - `CAROUSEL_CARD_TEXT_TOO_LONG` — With `INVALID_TEMPLATE_PARAMETERS`. Carousel card text is too long
+            - `MESSAGE_TEXT_TOO_LONG` — With `INVALID_TEMPLATE_PARAMETERS`. Message text is too long
           example: BLOCKED_BY_OPERATOR
         message:
           type: string
@@ -21787,6 +22047,10 @@ components:
           type: string
           description: For `outbound` messages, the recipient's phone number. For `inbound`, the phone number of your sender that received it.
           example: '+447537151866'
+        username:
+          type: string
+          description: For `inbound` messages, the WhatsApp username of the sender, when the sender has one. Absent otherwise. It can change, so identify the sender by `from`.
+          example: meta.bsuid.pinger
         country:
           type:
             - string
@@ -21943,7 +22207,7 @@ components:
           example: url
         parameter:
           type: string
-          description: Dynamic value of a `quick_reply`, `url`, or `copy_code` button. Required for those types.
+          description: Dynamic value of a `quick_reply`, `url`, or `copy_code` button. Required for those types. A `quick_reply` value must not begin with `wvx-ct:`, a prefix reserved for campaign buttons; such a request is rejected.
           example: '1001'
         flow_token:
           type: string
@@ -22003,6 +22267,56 @@ components:
           description: Dynamic values for the template's `buttons` component, one entry per button, matching the template's button order. Each entry accepts only the fields its `type` uses.
           items:
             $ref: '#/components/schemas/WhatsAppSendTemplateButton'
+        carousel:
+          type: object
+          description: Values for the cards of a carousel template, one entry per card of the template, in the template's card order. Send it only for a carousel template, and without `header` or `buttons`.
+          required:
+            - cards
+          additionalProperties: false
+          properties:
+            cards:
+              type: array
+              description: 'The cards of the carousel. A quick reply tap returns `card-<k>-button-<j>` in `content.button_reply.id`: card, then button among all of the card''s buttons, both from 1.'
+              minItems: 1
+              maxItems: 10
+              items:
+                type: object
+                required:
+                  - media_url
+                additionalProperties: false
+                properties:
+                  media_url:
+                    type: string
+                    description: HTTPS link to the card's image (JPG or PNG, up to 5 MB) or video (MP4, up to 16 MB), matching the template's card header. WhatsApp checks the file when the message is sent.
+                    example: https://cdn.example.com/cards/shoes.jpg
+                  placeholders:
+                    type: array
+                    description: Values substituted into the card body's `{{n}}` placeholders, in order.
+                    items:
+                      type: string
+                    example:
+                      - 20%
+                      - shoes
+                  buttons:
+                    type: array
+                    description: Values for the card's URL buttons that end in a variable, in the card's button order. Quick-reply, phone and fixed-link buttons take no value.
+                    items:
+                      type: object
+                      required:
+                        - type
+                        - parameter
+                      additionalProperties: false
+                      properties:
+                        type:
+                          type: string
+                          description: Button type. Only `url` takes a value.
+                          enum:
+                            - url
+                          example: url
+                        parameter:
+                          type: string
+                          description: Value appended to the button's link.
+                          example: sku-1
     WhatsAppSendTextContent:
       title: WhatsAppSendTextContent
       description: Content of a message without a template that is text. Consumed in `content` of [Send a WhatsApp message](https://docs.wavix.com/api-reference/whatsapp/send-a-whatsapp-message).
@@ -23301,7 +23615,7 @@ components:
           $ref: '#/components/schemas/WhatsAppInboundReaction'
     WhatsAppInboundButtonReply:
       title: WhatsAppInboundButtonReply
-      description: A tap on a quick reply button. Returned in `content.button_reply` of a `whatsapp.message.received` event.
+      description: 'A tap on a quick reply button, returned in `content.button_reply` of a `whatsapp.message.received` event. For a carousel card the `id` is `card-<k>-button-<j>`: the card, then the button among all the card''s buttons, link buttons included, both from 1, such as `card-2-button-1`.'
       type: object
       additionalProperties: false
       required:
@@ -23310,7 +23624,7 @@ components:
       properties:
         id:
           type: string
-          description: ID of the button you set when you sent the message, such as the `parameter` of a `quick_reply` template button or the `id` of a button in `content.buttons`. Match on it, not on `title`.
+          description: 'ID of the tapped button: the `id` or `parameter` you sent, or `card-<k>-button-<j>` for a carousel card''s quick reply. Match on it, not on `title`. For a quick reply button whose payload Wavix set on a campaign message, `id` is the button label, because the value that identifies the campaign recipient is reserved for Wavix and is not passed on.'
           example: confirm-order-1001
         title:
           type: string
@@ -23540,6 +23854,10 @@ components:
             - 'null'
           description: Name on the contact's WhatsApp profile, or null when the provider doesn't report it.
           example: Jane Smith
+        username:
+          type: string
+          description: WhatsApp username of the person who sent the message. Present only when the sender has a username. It can change or be removed, so identify the sender by `from`.
+          example: meta.bsuid.pinger
         content:
           $ref: '#/components/schemas/WhatsAppInboundContent'
         context:

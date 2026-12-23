@@ -156,6 +156,15 @@ def test_no_selection_keeps_the_existing_text():
     assert imperative_violations(text) == []
 
 
+def test_instructions_name_the_skill_resources():
+    text = build_instructions(None)
+
+    assert "skill://<name>/SKILL.md" in text
+    assert "the resources serve clients without them" in text
+    assert imperative_violations(text) == []
+    assert "skill://<name>/SKILL.md" in build_instructions(frozenset({"numbers"}))
+
+
 def test_instructions_without_calls_omit_live_calling():
     text = build_instructions(NON_CALLS)
 
@@ -214,3 +223,25 @@ def test_initialize_applies_the_text_per_connection(upstream):
         frozenset({"numbers"})
     )
     assert _initialize_instructions(None) == build_instructions(None)
+
+
+def _unavailable(selection):
+    text = build_instructions(selection)
+    return text.split("Not available through this server:", 1)[1].split("\n\n", 1)[0]
+
+
+def test_instructions_for_numbers_name_only_the_numbers_actions():
+    section = _unavailable(frozenset({"numbers"}))
+
+    assert "POST /v1/numbers/papers" in section
+    assert "/v1/trunks" not in section
+    assert "hidden_fields" not in section
+
+
+def test_instructions_for_sip_trunks_name_where_they_are_changed():
+    section = _unavailable(frozenset({"voice_config"}))
+
+    assert "POST /v1/trunks" in section
+    assert "PUT /v1/trunks/{id}" in section
+    assert "SIP trunk static tokens" in section
+    assert "hidden_fields" in section

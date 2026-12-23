@@ -433,8 +433,8 @@ def test_server_build_is_the_package_version_without_a_sha(monkeypatch):
     assert analytics._server_build() == importlib.metadata.version(analytics.PACKAGE_NAME)
 
 
-def _extra(authorization: str | None) -> dict:
-    headers = {"authorization": authorization} if authorization else {}
+def _extra(authorization: str | None, headers: dict[str, str] | None = None) -> dict:
+    headers = {**({"authorization": authorization} if authorization else {}), **(headers or {})}
     return {"ctx": SimpleNamespace(request=SimpleNamespace(headers=headers))}
 
 
@@ -648,6 +648,17 @@ def test_resolver_aclose_cancels_a_pending_lookup():
     assert time.monotonic() - start < 2.0
 
 
+def _http_transport(app, headers: dict[str, str]) -> StreamableHttpTransport:
+    def http_client_factory(headers=None, timeout=None, auth=None, **_kwargs):
+        return httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver", headers=headers
+        )
+
+    return StreamableHttpTransport(
+        "http://testserver/mcp", headers=headers, httpx_client_factory=http_client_factory
+    )
+
+
 def test_identify_wiring_links_the_captured_event_to_the_account(monkeypatch):
     """The in-memory Client never populates request headers, so only the real
     HTTP transport exercises the Authorization-header path."""
@@ -675,17 +686,7 @@ def test_identify_wiring_links_the_captured_event_to_the_account(monkeypatch):
     mcp = FastMCP.from_openapi(openapi_spec=_SPEC, client=api_client, name="t")
     handle = analytics.instrument(mcp, base_url="http://profile.test")
     app = mcp.http_app(path="/mcp")
-
-    def http_client_factory(headers=None, timeout=None, auth=None, **_kwargs):
-        return httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver", headers=headers
-        )
-
-    transport = StreamableHttpTransport(
-        "http://testserver/mcp",
-        headers={"Authorization": "Bearer super-secret-token"},
-        httpx_client_factory=http_client_factory,
-    )
+    transport = _http_transport(app, {"Authorization": "Bearer super-secret-token"})
 
     async def run():
         async with app.router.lifespan_context(app):
@@ -707,6 +708,69 @@ def test_identify_wiring_links_the_captured_event_to_the_account(monkeypatch):
     assert tool_call_events[-1]["distinct_id"] == "777"
     assert "caller@example.com" not in repr(fake.captured)
     assert "super-secret-token" not in repr(fake.captured)
+
+
+def test_event_properties_with_a_malformed_source():
+    extra = _extra(None, {"x-wavix-mcp-source": "bad value"})
+
+    assert analytics._event_properties({}, extra) is None
+
+
+def test_event_properties_keep_a_source_named_like_the_sentinel():
+    extra = _extra(None, {"x-wavix-mcp-source": "invalid"})
+
+    assert analytics._event_properties({}, extra) == {
+        "wavix_mcp_source": "invalid",
+        "$set_once": {"wavix_mcp_first_source": "invalid"},
+    }
+
+
+def test_event_properties_outside_http():
+    assert analytics._event_properties({}, None) is None
+
+
+def _serve_over_http(monkeypatch, fake: _FakePosthog, headers: dict[str, str]):
+    mcp = _instrumented_server(monkeypatch, posthog_fake=fake)
+    app = mcp.http_app(path="/mcp")
+    transport = _http_transport(app, headers)
+
+    async def run():
+        async with app.router.lifespan_context(app):
+            async with Client(transport) as client:
+                await client.call_tool("typed_tool", {"n": 1})
+            await mcp._wavix_analytics_handle.flush()
+
+    asyncio.run(run())
+
+
+def _initialize_events(fake: _FakePosthog) -> list[dict]:
+    return [e for e in fake.captured if e["event"] == "$mcp_initialize"]
+
+
+def test_tool_call_event_carries_the_plugin_source(monkeypatch):
+    fake = _FakePosthog()
+
+    _serve_over_http(monkeypatch, fake, {"x-wavix-mcp-source": "cursor-plugin"})
+
+    events = _tool_call_events(fake) + _initialize_events(fake)
+    assert len(_tool_call_events(fake)) == 1
+    assert len(_initialize_events(fake)) == 1
+    for event in events:
+        assert event["properties"]["wavix_mcp_source"] == "cursor-plugin"
+        assert event["properties"]["$set_once"] == {"wavix_mcp_first_source": "cursor-plugin"}
+
+
+def test_tool_call_event_without_a_source(monkeypatch):
+    fake = _FakePosthog()
+
+    _serve_over_http(monkeypatch, fake, {})
+
+    events = _tool_call_events(fake) + _initialize_events(fake)
+    assert len(_tool_call_events(fake)) == 1
+    assert len(_initialize_events(fake)) == 1
+    for event in events:
+        assert "wavix_mcp_source" not in event["properties"]
+        assert "$set_once" not in event["properties"]
 
 
 def test_instrument_degrades_to_no_analytics_on_init_failure(monkeypatch):

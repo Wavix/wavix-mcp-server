@@ -15,7 +15,7 @@ DISCLOSURE_SENTENCES = {
         f"called party at the start of the call; {TOS_CLAUSE}",
     ),
     "call_control_collect": (
-        "This tool speaks synthesized text to the other party.",
+        "With `prompt.say`, this tool speaks synthesized text to the other party.",
         f"On outbound calls, the customer must disclose at the start of the call that it is automated; {TOS_CLAUSE}",
     ),
     "call_control_audio_play": (

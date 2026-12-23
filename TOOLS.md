@@ -16,8 +16,8 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 | `calls` | Start, control and stream live calls; voice campaigns; speech analytics transcription | 13 |
 | `messaging` | SMS and MMS, WhatsApp, 10DLC, link shortener | 57 |
 | `numbers` | Search, buy and manage phone numbers; cart | 14 |
-| `verification` | 2FA and number validation | 9 |
-| `voice_config` | SIP trunks, WebRTC, call webhooks | 13 |
+| `verification` | 2FA and number validation | 8 |
+| `voice_config` | SIP trunks, WebRTC, call webhooks | 11 |
 | `voice_history` | CDRs, call recordings, speech analytics, campaign results | 12 |
 
 ### `account`
@@ -138,7 +138,6 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 - `two_fa_events_list` — List 2FA verification events
 - `two_fa_sessions_list` — List 2FA verifications
 - `two_fa_verification_cancel` — Cancel a 2FA verification
-- `two_fa_verification_check` — Validate a code
 - `two_fa_verification_create` — Create a 2FA Verification
 - `two_fa_verification_resend` — Resend a code
 
@@ -147,12 +146,10 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 - `call_webhooks_create` — Create a call webhook
 - `call_webhooks_delete` — Delete a call webhook
 - `call_webhooks_list` — List call webhooks
-- `sip_trunks_create` — Create a SIP trunk
 - `sip_trunks_delete` — Delete a SIP trunk
 - `sip_trunks_get` — Retrieve a SIP trunk
 - `sip_trunks_list` — List SIP trunks
 - `sip_trunks_update` — Update a SIP trunk
-- `webrtc_tokens_create` — Create a widget token
 - `webrtc_tokens_delete` — Delete a widget token
 - `webrtc_tokens_get` — Retrieve a widget token
 - `webrtc_tokens_list` — List widget tokens
@@ -254,7 +251,6 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 - `two_fa_verification_create` — Create a 2FA Verification
 - `two_fa_sessions_list` — List 2FA verifications
 - `two_fa_verification_resend` — Resend a code
-- `two_fa_verification_check` — Validate a code
 - `two_fa_verification_cancel` — Cancel a 2FA verification
 - `two_fa_events_list` — List 2FA verification events
 
@@ -290,7 +286,6 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 ## SIP trunks
 
 - `sip_trunks_list` — List SIP trunks
-- `sip_trunks_create` — Create a SIP trunk
 - `sip_trunks_get` — Retrieve a SIP trunk
 - `sip_trunks_update` — Update a SIP trunk
 - `sip_trunks_delete` — Delete a SIP trunk
@@ -369,7 +364,6 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 ## Wavix Embeddable (WebRTC)
 
 - `webrtc_tokens_list` — List widget tokens
-- `webrtc_tokens_create` — Create a widget token
 - `webrtc_tokens_get` — Retrieve a widget token
 - `webrtc_tokens_update` — Update a widget token
 - `webrtc_tokens_delete` — Delete a widget token

@@ -124,9 +124,14 @@ call_control_audio_stop: >-
 call_control_collect: >-
   Collects DTMF keypad input from the caller on the active call identified by `id`,
   optionally playing a `prompt` first. Applies to gathering digits from the caller, such
-  as a menu selection or PIN, on a connected call. Plays the prompt and waits for
-  the caller to enter digits on the live call; collection ends on the termination
-  character, the digit limit, or the timeout. This tool speaks synthesized text to
+  as a menu selection, on a connected call. Not for playing an audio file without
+  collecting digits; `call_control_audio_play` covers that. The first call collects
+  nothing and plays nothing, and returns a preview naming the call, the collection
+  settings and any `prompt` with a `confirmation_token`; collection starts when the tool
+  is called again with the same arguments and that token, a call meant to follow the
+  user's approval of the preview in a later message. The caller hears any `prompt`
+  immediately, which cannot be undone; collection ends on the termination character, the
+  digit limit, or the timeout. With `prompt.say`, this tool speaks synthesized text to
   the other party. On outbound calls, the customer must disclose at the start of
   the call that it is automated; this is an obligation under the Wavix Terms of
   Service. Requires the `calls:write` scope and
@@ -500,7 +505,8 @@ speech_analytics_get: >-
   available. Applies to retrieving the result of a speech-analytics request after the
   file has been uploaded and transcribed. Read-only; no side effects. Requires
   the `calls:read` scope and the `request_id` returned when the file was
-  uploaded.
+  uploaded; this server does not upload audio files, which the Wavix API does with
+  `POST /v1/speech-analytics`.
 
 speech_analytics_retranscribe: >-
   Re-runs transcription on the speech-analytics file identified by `request_id`,
@@ -515,15 +521,6 @@ speech_analytics_retranscribe: >-
 
 # --- SIP trunks, API keys, profile, billing ---
 
-sip_trunks_create: >-
-  Creates a SIP trunk for routing inbound and outbound calls, returning the new
-  trunk with its generated `access_token`. Applies when the user wants to provision a
-  new SIP trunk and has confirmed its label, password, and Caller ID. Creates a
-  new SIP trunk configuration on the account; supply IP-authentication and
-  call-limit settings as needed. Requires the `trunks:write` scope, a `callerid`
-  that is an active or verified number on the account, and `allowed_ips` whenever
-  `ip_restrict` is `true`.
-
 sip_trunks_delete: >-
   Deletes the SIP trunk identified by `id`. Applies when the user wants to remove a SIP
   trunk they no longer need. The first call deletes nothing and returns a preview
@@ -536,23 +533,28 @@ sip_trunks_delete: >-
 sip_trunks_get: >-
   Retrieves the SIP trunk identified by `id`, including its configuration. Applies to
   inspecting one SIP trunk the account already has. Read-only; no side effects.
-  Requires the `trunks:read` scope and the SIP trunk's `id`.
+  Requires the `trunks:read` scope and the SIP trunk's `id`. The trunk's static token
+  is left out of the result, and `hidden_fields` names where to find it.
 
 sip_trunks_list: >-
   Lists the SIP trunks on the authenticated account. Applies to discovering which SIP
-  trunks exist before retrieving, updating, or deleting one. Read-only; no side
+  trunks exist before retrieving, updating, or deleting one. Not for creating a SIP
+  trunk, which this server does not offer; the Wavix portal (Trunks) and the Wavix API
+  (`POST /v1/trunks`) create one. Read-only; no side
   effects. Requires the `trunks:read` scope; results are paginated with
   `per_page` from 1 to 100 (default 25) and `page` starting at 1.
 
 sip_trunks_update: >-
   Updates the SIP trunk identified by `id`; only the fields provided in the
   request change. Applies when the user wants to change one or more settings of an
-  existing SIP trunk, such as its label, password, Caller ID, or call limits. The
+  existing SIP trunk, such as its label, Caller ID, or call limits. Not for the
+  trunk's password, which this server does not change; the Wavix portal (Trunks) and
+  the Wavix API (`PUT /v1/trunks/{id}`) change it. The
   first call changes nothing and returns a preview listing the settings that would
   change with a `confirmation_token`; the update is applied when the tool is called
   again with the same arguments and that token, a call meant to follow the user's
   approval of the preview in a later message. Overwrites the provided settings on
-  the trunk, including the `password` when supplied; setting `multiple_numbers` to
+  the trunk; setting `multiple_numbers` to
   `true` clears the trunk's `callerid`, unless Caller ID passthrough is enabled on
   the trunk; addresses in `allowed_ips` are added to the trunk's allowed list, and
   addresses already on it are kept; on trial accounts every update also applies the
@@ -617,7 +619,9 @@ profile_update: >-
 billing_invoices_list: >-
   Lists the account's auto-generated financial statements (invoices), ordered by
   billing period. Applies to reviewing the account's invoices or finding a statement for
-  a given billing period. Read-only; no side effects. Requires the `billing:read`
+  a given billing period. Not for downloading an invoice PDF, which this server does
+  not offer; the Wavix portal (Billing, Statements) and the Wavix API
+  (`GET /v1/billing/invoices/{id}`) provide it. Read-only; no side effects. Requires the `billing:read`
   scope; results are paginated with `per_page` from 1 to 100 (default 25) and
   `page` starting at 1.
 
@@ -656,23 +660,12 @@ two_fa_verification_cancel: >-
   required to send another code. Requires the `two_fa:write` scope and the
   verification's `session_id`.
 
-two_fa_verification_check: >-
-  Validates the one-time password (OTP) submitted by the end user against the 2FA
-  verification identified by `session_id`, confirming whether the code is correct.
-  Applies when the user has entered the code they received and it must be checked. The
-  first call checks nothing and returns a preview naming the `session_id` and the
-  code with a `confirmation_token`; the code is checked when the tool is called again
-  with the same arguments and that token, a call meant to follow the user's approval of
-  the preview in a later message. Non-idempotent: each call consumes one of a
-  limited number of server-tracked attempts, and once they are exhausted the
-  verification returns `429` until a new verification is created. Requires the
-  `two_fa:write` scope, the verification's `session_id`, and the `code` entered by
-  the end user.
-
 two_fa_verification_create: >-
   Creates a 2FA verification and sends a real one-time password (OTP) to the
   destination number over the selected channel. Applies when the user asks to start
-  phone verification. The first call sends nothing and returns a preview naming the
+  phone verification. Not for checking the code the end user received, which this server
+  does not do; the customer's application checks it with the Wavix API
+  (`POST /v1/two-fa/verification/{session_id}/check`). The first call sends nothing and returns a preview naming the
   destination number, the channel and the 2FA service with a `confirmation_token`;
   the OTP is sent when the tool is called again with the same arguments and that token,
   a call meant to follow the user's approval of the preview in a later message.
@@ -693,14 +686,6 @@ two_fa_verification_resend: >-
   Requires the `two_fa:write` scope, the verification's `session_id`, and a
   `channel` of `sms` (text message) or `voice` (call reading the code aloud).
 
-webrtc_tokens_create: >-
-  Creates a Wavix Embeddable widget token that authenticates a browser-based
-  softphone session against a SIP trunk. Applies when the user needs a new widget
-  credential to start a browser dialer session. Creates a token that grants
-  softphone access until it expires. Requires the `embeddable:write` scope and a
-  `sip_trunk` name, and optionally a `payload` of client-defined data and a
-  `ttl` in seconds (minimum 1, default 3600; `null` means no expiration).
-
 webrtc_tokens_delete: >-
   Deletes the Wavix Embeddable widget token identified by `id`. Applies when the user
   wants to revoke a widget token they no longer need or that may be compromised. The
@@ -718,7 +703,9 @@ webrtc_tokens_get: >-
 
 webrtc_tokens_list: >-
   Returns the Wavix Embeddable widget tokens for the authenticated account. Applies to
-  discovering which widget tokens exist or auditing issued credentials. Read-only;
+  discovering which widget tokens exist or auditing issued credentials. Not for creating
+  a widget token, which this server does not offer; the Wavix API
+  (`POST /v2/webrtc/tokens`) creates one. Read-only;
   no side effects. Requires the `embeddable:read` scope; results are paginated
   with `per_page` from 1 to 100 (default 25) and `page` starting at 1.
 
@@ -789,7 +776,9 @@ ten_dlc_brand_evidence_delete: >-
 ten_dlc_brand_evidence_list: >-
   Lists the evidence files uploaded for the 10DLC Brand identified by `brand_id`.
   Applies to reviewing which evidence files are attached to a Brand, for example before
-  submitting an appeal. Read-only; no side effects. Requires the `campaigns:read` scope
+  submitting an appeal. Not for uploading an evidence file, which this server does not
+  offer; the Wavix API (`POST /v3/10dlc/brands/{brand_id}/evidence`) uploads one.
+  Read-only; no side effects. Requires the `campaigns:read` scope
   and the Brand's `brand_id`.
 
 ten_dlc_brand_usecase_qualify: >-
@@ -1125,24 +1114,24 @@ whatsapp_templates_list: >-
   Accounts, newest first, each with its `uuid`, name, language, category, review status, and
   components, filterable by `waba_id`, `sender`, `status`, `name`, and `language`. Applies to
   discovering which templates exist and which can be sent (`approved` or `flagged`) before calling
-  `whatsapp_messages_send`. Not for one template whose ID is known, which `whatsapp_templates_get`
-  returns, nor for creating one, which `whatsapp_templates_create` does. Read-only; no side effects.
-  Requires the `whatsapp:read` scope, the WhatsApp channel enabled, a subscription plan, and an
-  account that is not blocked or suspended; a template must match every filter given, `sender`
-  filters by the WhatsApp Business Account of the sender with that phone number, and a `sender` that
-  is not 6 to 20 digits or does not match a sender on the account returns 404; results are paginated
-  with `page` starting at 1 (default 1) and `per_page` defaulting to 25, where a value above 100 is
-  treated as 100.
+  `whatsapp_messages_send`. A carousel template can be sent only when `approved`. Not for one
+  template whose ID is known, which `whatsapp_templates_get` returns, nor for creating one, which
+  `whatsapp_templates_create` does. Read-only; no side effects. Requires the `whatsapp:read` scope,
+  the WhatsApp channel enabled, a subscription plan, and an account that is not blocked or
+  suspended; a template must match every filter given, `sender` filters by the WhatsApp Business
+  Account of the sender with that phone number, and a `sender` that is not 6 to 20 digits or does
+  not match a sender on the account returns 404; results are paginated with `page` starting at 1
+  (default 1) and `per_page` defaulting to 25, where a value above 100 is treated as 100.
 
 whatsapp_templates_get: >-
   Retrieves a single WhatsApp message template by its `uuid`, returning its name, language,
   category, review status, quality rating, and components. Applies to inspecting one template's
   current state after listing or creating it, for example to check whether it can be sent, which it
-  can when `approved` or `flagged`. Not for finding templates by name, language, or status, which
-  `whatsapp_templates_list` does. Read-only; no side effects. Requires the `whatsapp:read` scope,
-  the WhatsApp channel enabled, a subscription plan, an account that is not blocked or suspended,
-  and a `uuid` that belongs to one of the connected Wavix account's WhatsApp Business Accounts;
-  otherwise 404.
+  can when `approved` or `flagged`. A carousel template can be sent only when `approved`. Not for
+  finding templates by name, language, or status, which `whatsapp_templates_list` does. Read-only;
+  no side effects. Requires the `whatsapp:read` scope, the WhatsApp channel enabled, a subscription
+  plan, an account that is not blocked or suspended, and a `uuid` that belongs to one of the
+  connected Wavix account's WhatsApp Business Accounts; otherwise 404.
 
 whatsapp_templates_create: >-
   Creates a WhatsApp message template in a WhatsApp Business Account and submits it to the provider
@@ -1154,58 +1143,62 @@ whatsapp_templates_create: >-
   later message. No tool of this server withdraws a template. The response returns the template with
   its `uuid` and status `draft`, and the review outcome, `approved` or `rejected`, shows in
   `whatsapp_templates_get`; a template can be sent when it is `approved` or `flagged`, and one whose
-  name and language already exist in the WhatsApp Business Account is rejected with 409. Requires
-  the `whatsapp:write` scope, the WhatsApp channel enabled, the account's `templates` capability, a
-  subscription plan, an account that is not blocked or suspended, a WhatsApp Business Account with a
-  connected sender, `name`, `language`, `category`, and `components` with exactly one `body`, each
-  component type at most once, and `type` and `format` values in lowercase, and `waba_id` or
-  `sender`, either of which may be omitted when the account has a single WhatsApp Business Account;
-  with several and neither given the answer is 400. `waba_id` and `sender` given together must
-  agree, otherwise 400, and a `sender` must be a connected sender of the account, otherwise 404.
-  `name` is lowercase letters, digits, and underscores, up to 512 characters, and `category` is
-  `marketing`, `authentication`, or `utility`; invalid template content, such as an unknown
-  component type or key, returns 422.
+  name and language already exist in the WhatsApp Business Account is rejected with 409. A carousel
+  template can be sent only when `approved`. Requires the `whatsapp:write` scope, the WhatsApp
+  channel enabled, the account's `templates` capability, a subscription plan, an account that is not
+  blocked or suspended, a WhatsApp Business Account with a connected sender, `name`, `language`,
+  `category`, and `components` with exactly one `body`, each component type at most once, and `type`
+  and `format` values in lowercase, and `waba_id` or `sender`, either of which may be omitted when
+  the account has a single WhatsApp Business Account; with several and neither given the answer is
+  400. `waba_id` and `sender` given together must agree, otherwise 400, and a `sender` must be a
+  connected sender of the account, otherwise 404. `name` is lowercase letters, digits, and
+  underscores, up to 512 characters, and `category` is `marketing`, `authentication`, or `utility`;
+  invalid template content, such as an unknown component type or key, returns 422.
 
 whatsapp_messages_send: >-
   Sends a WhatsApp message from one of the connected Wavix account's senders to a single recipient:
-  either a template that is `approved` or `flagged`, given by its `name` and `language` as listed by
-  `whatsapp_templates_list` and substituting its `placeholders`, a list of strings in order, header,
-  and buttons, or free-form `content` of type `text`, `image`, `video`, `audio`, `document`,
-  `buttons` (up to 3 reply buttons) or `list` (up to 10 items); exactly one of `template` and
-  `content` is given. Applies when the user asks to send a WhatsApp message. Not for SMS or MMS
-  messages, which `sms_and_mms_messages_send` covers, nor for creating a template, which
-  `whatsapp_templates_create` does. The first call sends nothing and returns a preview naming the
-  sender, the recipient, and the template with its placeholder values or the free-form content, with
-  a `confirmation_token`; the message is sent when the tool is called again with the same arguments
-  and that token, a call meant to follow the user's approval of the preview in a later message.
-  Billable to the account balance and irreversible once accepted; a message with `content` is
-  charged at the service rate and a template message at its category's rate, also inside the service
-  window; the delivery status can be `undelivered`, `expired` or `rejected`, and `sent` means not
-  delivered yet. Requires the `whatsapp:write` scope, the WhatsApp channel enabled, the account's
-  `sending` capability, a subscription plan, an account that is not blocked or suspended, and a
-  registered sender as `from`, and `from` and `to` are phone numbers of 6 to 20 digits with an
-  optional leading `+`. A template that is `approved` or `flagged` can be sent at any time, and each
-  `template.header` and `template.buttons` entry requires the fields of its own `type` and rejects
-  the others; `content` can be sent only while the recipient's 24-hour service window is open, that
-  is, within 24 hours of the last message the recipient sent to the sender, and otherwise the call
-  fails with `422` carrying `service_window_closed_at`. An `idempotency_key` (printable ASCII only,
-  up to 128 characters, unique per account, matched exactly so case is significant, and not
-  beginning with `campaign:`, which is reserved and rejected) makes retries safe: a repeated send
-  with the same key returns the original message and sends nothing. A new send returns 201 with the
-  message `uuid` and its initial status, and the delivery outcome is read with
-  `whatsapp_messages_get`; a `from` that is not a sender of the account returns 404. Content limits,
-  each exceeded with 400: `text` up to 4096 characters; a media `url` public `https`, without
-  credentials, up to 2048 characters; a `caption` up to 1024 characters, not allowed for `audio`; a
-  `filename` up to 240 characters, only for `document`; `buttons` and `list` require a `body` of up
-  to 1024 characters; `buttons` has 1 to 3 reply buttons titled up to 20 characters, each with an
-  `id` and `title` unique within the message; `list` requires `button_text` and `sections`, holds at
-  most 10 items in all sections, each with an `id` unique within the message and a title up to 24
-  characters, and a section `title` is required when there are several sections.
+  either a template, given by its `name` and `language` as listed by `whatsapp_templates_list`, with
+  its `placeholders` (strings in order), header, buttons or carousel cards, or free-form `content`
+  of type `text`, `image`, `video`, `audio`, `document`, `buttons` (up to 3 reply buttons) or `list`
+  (up to 10 items); exactly one of `template` and `content` is given. Applies when the user asks to
+  send a WhatsApp message. Not for SMS or MMS messages, which `sms_and_mms_messages_send` covers,
+  nor for creating a template, which `whatsapp_templates_create` does. The first call sends nothing
+  and returns a preview naming the sender, the recipient, and the template with its placeholder and
+  card values or the free-form content, with a `confirmation_token`; the message is sent when the
+  tool is called again with the same arguments and that token, a call meant to follow the user's
+  approval of the preview in a later message. Billable to the account balance and irreversible once
+  accepted: `content` at the service rate, and a template, a carousel counted once, at its
+  category's rate, also inside the service window; `sent` means not delivered yet. Requires the
+  `whatsapp:write` scope, the WhatsApp channel and `sending` capability on a subscribed account that
+  is not blocked or suspended, and a registered sender as `from`; `from` and `to` are phone numbers
+  of 6 to 20 digits with an optional leading `+`. A template that is `approved` or `flagged` can be
+  sent, a carousel template only when `approved`; each `template.header` and `template.buttons`
+  entry takes the fields of its own `type`. A carousel template (its `carousel` component in
+  `whatsapp_templates_get`) takes no `template.header` or `template.buttons`, its message body
+  values in `template.placeholders`, and `template.carousel.cards`: one entry per template card (1
+  to 10), in the template's order, each with an `https` `media_url` to an image or an MP4 video
+  matching the card header, the card's `placeholders` in order, and in `buttons` one `url` entry
+  with a `parameter` for each URL button whose link ends in a variable; quick-reply, phone and
+  fixed-link buttons take no value. A carousel that does not match the template, or a card text over
+  160 characters once filled in, is refused with 400, a refusal about one card naming it, numbered
+  from 1; a carousel template that is not `approved` with 409; and a carousel for a template Wavix
+  has not stored yet, as a just-approved one may be, with 404. `content` needs the recipient's
+  24-hour service window open, within 24 hours of their last message to the sender, and otherwise
+  fails with `422` carrying `service_window_closed_at`. An `idempotency_key` (printable ASCII, up to
+  128 characters, case-sensitive, not starting with the reserved `campaign:`) makes retries safe: a
+  repeat returns the original message and sends nothing. A send returns 201 with the message `uuid`,
+  and `whatsapp_messages_get` reads the delivery outcome; a `from` that is not a sender of the
+  account returns 404. Content limits, each exceeded with 400: `text` 4096 characters; a media `url`
+  public `https` without credentials, up to 2048; a `caption` 1024, not for `audio`; a `filename`
+  240, only for `document`; `buttons` and `list` require a `body` up to 1024; reply-button titles up
+  to 20 and list-item titles up to 24 characters, with each `id`, and each reply-button title,
+  unique within the message; `list` requires `button_text` and `sections`, and a section `title`
+  when there are several.
 
 whatsapp_webhooks_create: >-
   Registers a WhatsApp webhook for one `group` of event types (`messages`, `templates` or `senders`)
   of the connected Wavix account: an https URL that Wavix sends signed POST requests to for every
-  event type of that group, returned with its `uuid` and signing `secret`. Applies when the user
+  event type of that group, returned with its `uuid`. Applies when the user
   wants a group of WhatsApp events pushed to their own webhook URL instead of reading them with
   `whatsapp_events_list`. Not for call events; `call_webhooks_create` registers those, nor for
   changing the URL of an existing webhook, which `whatsapp_webhooks_update` does. The first call
@@ -1213,9 +1206,10 @@ whatsapp_webhooks_create: >-
   registered when the tool is called again with the same arguments and that token, a call meant to
   follow the user's approval of the preview in a later message. The webhook sends event content to
   the URL, outside Wavix, until it is disabled or deleted, and only for events that occur after it
-  is created. The response carries the signing `secret` once and no other tool returns it; a secret
-  cannot be replaced, so a new one needs `whatsapp_webhooks_delete` for the webhook and a new
-  `whatsapp_webhooks_create`. The account can have one webhook per group, up to three: `messages`
+  is created. The signing secret is left out of the result, and `hidden_fields` says so: the API
+  returns it once, to the request that creates the webhook, so a webhook whose secret the user
+  stores is created with the Wavix API (`POST /v1/whatsapp/webhooks`). A secret cannot be
+  replaced; a new one needs `whatsapp_webhooks_delete` for the webhook and a new webhook. The account can have one webhook per group, up to three: `messages`
   covers received messages, the delivery outcome of sent messages and contacts' marketing
   preferences, `templates` covers changes to template status, category and quality rating, and
   `senders` covers changes to sender status and quality rating; webhooks of different groups can

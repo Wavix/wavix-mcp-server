@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .confirmation import TOKEN_TTL_S
+from .secret_redaction import TRUNK_PASSWORD_WHERE
 
 CORE = f"""\
 The Wavix MCP server exposes the Wavix telecom platform: {{products}}.
@@ -11,6 +12,7 @@ The Wavix MCP server exposes the Wavix telecom platform: {{products}}.
 Documentation resources:
 - Wavix product documentation is available as MCP resources under wavix://docs/*, one resource per topic{{examples}}. It covers Wavix-specific feature behavior, parameter meanings, billing, and limits, which can differ from other telecom APIs.
 - The full Wavix OpenAPI specification is available as the resource wavix://api/openapi.yaml.
+- Wavix agent skills are available as MCP resources at skill://<name>/SKILL.md, one per task. A skill gives the order of the tool calls, the decisions and the pitfalls of its task; the reference files it links are resources under skill://<name>/references/. When the client already has the Wavix skills installed, those are the same skills; the resources serve clients without them.
 
 Tool naming conventions:
 - *_list tools return a collection with basic filters. Paginated collections accept per_page (1 to 100, default 25) and page (starting at 1); each tool's input schema shows whether it is paginated.
@@ -32,16 +34,20 @@ class Fragment:
     docs_examples: tuple[str, ...] = ()
     gated: tuple[str, ...] = ()
     gated_changes: tuple[str, ...] = ()
+    unavailable: tuple[str, ...] = ()
+    hidden: tuple[str, ...] = ()
 
 
 FRAGMENTS: dict[str, Fragment] = {
     "numbers": Fragment(
         phrase="phone numbers",
         billing=("number purchases",),
+        unavailable=("Uploading number documents: the Wavix API, POST /v1/numbers/papers.",),
     ),
     "calls": Fragment(
         phrase="voice calls",
         billing=("calls", "media streams of calls"),
+        gated=("collect keypad input on calls",),
         rules=(
             (
                 "Calls",
@@ -66,6 +72,11 @@ FRAGMENTS: dict[str, Fragment] = {
             "appeal 10DLC Brand identity verification or external vetting",
             "create short links",
         ),
+        hidden=("WhatsApp webhook signing secrets",),
+        unavailable=(
+            "Uploading 10DLC Brand evidence files: the Wavix API, "
+            "POST /v3/10dlc/brands/{brand_id}/evidence.",
+        ),
     ),
     "verification": Fragment(
         phrase="2FA",
@@ -77,19 +88,38 @@ FRAGMENTS: dict[str, Fragment] = {
         ),
         docs_examples=("wavix://docs/numbers/number-validator",),
         gated=("validate phone numbers",),
+        unavailable=(
+            "Checking a one-time code an end user received: the customer's application checks "
+            "it with the Wavix API, POST /v1/two-fa/verification/{session_id}/check.",
+        ),
     ),
     "voice_config": Fragment(
         phrase="SIP trunks",
         gated=("register call webhooks",),
         gated_changes=("SIP trunks",),
+        hidden=("SIP trunk static tokens",),
+        unavailable=(
+            "Creating a SIP trunk: the Wavix portal (Trunks), or the Wavix API, POST /v1/trunks.",
+            f"Changing a SIP trunk's password: {TRUNK_PASSWORD_WHERE}.",
+            "Creating a Wavix Embeddable widget token: the Wavix API, POST /v2/webrtc/tokens.",
+        ),
     ),
     "voice_history": Fragment(
         phrase="call detail records, recordings and speech analytics",
         billing=("transcriptions of calls and audio files",),
+        unavailable=(
+            "Uploading an audio file for speech analytics: the Wavix API, "
+            "POST /v1/speech-analytics.",
+        ),
     ),
     "account": Fragment(
         phrase="account, billing and API key management",
         gated_changes=("sub-accounts",),
+        hidden=("sub-account API keys", "API key values"),
+        unavailable=(
+            "Downloading an invoice PDF: the Wavix portal (Billing, Statements), or the Wavix "
+            "API, GET /v1/billing/invoices/{id}.",
+        ),
     ),
 }
 
@@ -138,6 +168,21 @@ def build_instructions(selection: frozenset[str] | None) -> str:
             "Wavix balance.\n\n"
         )
     sections += [f"{heading}:\n- {text}\n\n" for f in chosen for heading, text in f.rules]
+    unavailable = [f"- {u}\n" for f in chosen for u in f.unavailable]
+    hidden = [h for f in chosen for h in f.hidden]
+    if hidden:
+        unavailable.append(
+            f"- Tool results leave out {_join(hidden, 'and')}; a result that had one carries "
+            "hidden_fields, which says where the user can see it, or that no tool returns it.\n"
+        )
+    if unavailable:
+        sections.append(
+            "Not available through this server:\n"
+            "- No tool of this server takes or returns Wavix credentials. The actions below have no "
+            "tool here; each names where the user can do it instead.\n"
+            + "".join(unavailable)
+            + "\n"
+        )
 
     return CORE.format(
         products=_join((f.phrase for f in chosen), "and"),

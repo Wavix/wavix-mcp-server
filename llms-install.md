@@ -136,6 +136,7 @@ The server exposes documentation as MCP Resources. When answering Wavix-specific
 
 - `wavix://docs/*` — pages from <https://docs.wavix.com> (e.g. `wavix://docs/messaging/send-sms`, `wavix://docs/numbers/number-validator`).
 - `wavix://api/openapi.yaml` — the full OpenAPI 3.0 spec.
+- `skill://<name>/SKILL.md` — Wavix agent skills from <https://github.com/Wavix/ai>, one per task; their reference files are under `skill://<name>/references/`.
 
 List available resources via `resources/list` and read on demand. Resources are cached server-side; the user's Bearer token is **not** forwarded to documentation hosts.
 

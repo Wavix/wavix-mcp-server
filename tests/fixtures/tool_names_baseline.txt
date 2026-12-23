@@ -49,7 +49,6 @@ number_validator_results_get
 profile_config_get
 profile_get
 profile_update
-sip_trunks_create
 sip_trunks_delete
 sip_trunks_get
 sip_trunks_list
@@ -103,12 +102,10 @@ ten_dlc_subscriptions_list
 two_fa_events_list
 two_fa_sessions_list
 two_fa_verification_cancel
-two_fa_verification_check
 two_fa_verification_create
 two_fa_verification_resend
 voice_campaigns_create
 voice_campaigns_get
-webrtc_tokens_create
 webrtc_tokens_delete
 webrtc_tokens_get
 webrtc_tokens_list

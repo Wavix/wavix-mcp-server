@@ -6,10 +6,11 @@ import asyncio
 
 import httpx
 import pytest
-from fastmcp import FastMCP
+from fastmcp import Client, FastMCP
 from fastmcp.server.providers.openapi import MCPType, RouteMap
 from fastmcp.utilities.openapi.models import HTTPRoute
 
+from wavix_mcp import server
 from wavix_mcp.server import _xmcp, _xmcp_component_fn, _xmcp_route_map_fn
 
 XMCP = {"readOnly": True, "destructive": False, "openWorld": False, "expose": True}
@@ -237,3 +238,36 @@ def test_static_route_map_exclusion_takes_precedence():
     )
     tools = {t.name for t in asyncio.run(mcp.list_tools())}
     assert "things_list" not in tools
+
+
+@pytest.mark.anyio
+async def test_whatsapp_send_description_promises_only_a_carousel_the_schema_accepts(monkeypatch):
+    monkeypatch.setattr(server, "register_docs", lambda *_: 0)
+    async with Client(server.build_server()) as client:
+        tools = {tool.name: tool for tool in await client.list_tools()}
+    tool = tools["whatsapp_messages_send"]
+    assert "`template.carousel.cards`" in tool.description, (
+        "two sources: the overlay's agent text stays out of the OpenAPI spec by design, "
+        "so the description and the input schema cannot come from one source"
+    )
+    card = tool.inputSchema["properties"]["template"]["properties"]["carousel"]["properties"][
+        "cards"
+    ]["items"]
+    assert {"media_url", "placeholders", "buttons"} <= set(card["properties"])
+
+
+@pytest.mark.anyio
+async def test_every_tool_description_fits_the_client_length_limit(monkeypatch):
+    monkeypatch.setattr(server, "register_docs", lambda *_: 0)
+    limit = 4096
+    async with Client(server.build_server()) as client:
+        tools = await client.list_tools()
+    too_long = {
+        tool.name: len(tool.description or "")
+        for tool in tools
+        if len(tool.description or "") > limit
+    }
+    assert not too_long, (
+        "(incident: tool descriptions cut at 4,096 characters by MCP clients) "
+        f"descriptions over {limit} characters: {too_long}"
+    )

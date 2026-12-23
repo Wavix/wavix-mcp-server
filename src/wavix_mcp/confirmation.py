@@ -17,6 +17,7 @@ from fastmcp.server.middleware import Middleware, MiddlewareContext
 from fastmcp.tools.tool import ToolResult
 
 from .auth import PASSTHROUGH_CLIENT_ID
+from .secret_redaction import SECRET_INPUTS_BY_TOOL, TRUNK_PASSWORD_WHERE
 
 logger = logging.getLogger(__name__)
 
@@ -263,7 +264,15 @@ def _change_preview(subject: str, lines: list[str]) -> str:
     return f"This will change {subject}:\n{_bullets(lines)}"
 
 
+TRUNK_PASSWORD_MESSAGE = (
+    "This server does not change a SIP trunk's password, so nothing was done. It is changed in "
+    f"{TRUNK_PASSWORD_WHERE}."
+)
+
+
 async def _update_trunk(arguments: Mapping[str, Any], api: httpx.AsyncClient) -> str:
+    if arguments.get(SECRET_INPUTS_BY_TOOL["sip_trunks_update"]) is not None:
+        raise ConfirmationInputError(TRUNK_PASSWORD_MESSAGE)
     trunk_id = _integer(arguments, "id")
     current = await _fetch(api, f"/v1/trunks/{trunk_id}")
     label = current.get("label") if isinstance(current, Mapping) else None
@@ -695,6 +704,7 @@ DETAILS: Mapping[str, Details] = {
     "call_control_answer": _call_details,
     "call_control_audio_play": _call_details,
     "call_control_audio_stop": _call_details,
+    "call_control_collect": _call_details,
     "call_control_delete": _call_details,
     "call_control_streams_create": _call_details,
     "call_control_streams_delete": _call_details,
@@ -717,6 +727,7 @@ _DISCLOSURE_SENTENCE = re.compile(r"[^.]*\bTerms of Service\.")
 
 ALWAYS_CONFIRMED = frozenset(
     {
+        "call_control_collect",
         "call_webhooks_create",
         "link_shortener_create",
         "number_validator_get",

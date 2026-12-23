@@ -811,7 +811,6 @@ def test_trunk_update_lists_only_the_changes():
     arguments = {
         "id": 7,
         "label": "Office",
-        "password": "secret",
         "callerid": "15550199",
         "host_request": {"host": "a.test"},
         "allowed_ips": [{"ip": "1.1.1.1"}],
@@ -821,7 +820,6 @@ def test_trunk_update_lists_only_the_changes():
     text = _preview("sip_trunks_update", arguments, lookups)
     assert text == (
         "This will change SIP trunk Office:\n"
-        "• password: (hidden)\n"
         "• callerid: 15550100 → 15550199\n"
         "• ip_restrict: true → false"
     )
@@ -829,8 +827,13 @@ def test_trunk_update_lists_only_the_changes():
 
 
 def test_trunk_update_without_lookup_lists_the_new_values():
-    text = _preview("sip_trunks_update", {"id": 7, "label": "Office", "password": "p"})
-    assert text == "This will change SIP trunk 7:\n• label: Office\n• password: (hidden)"
+    text = _preview("sip_trunks_update", {"id": 7, "label": "Office"})
+    assert text == "This will change SIP trunk 7:\n• label: Office"
+
+
+def test_trunk_update_refuses_a_password():
+    with pytest.raises(ConfirmationInputError, match="Wavix portal"):
+        _preview("sip_trunks_update", {"id": 7, "password": "p"})
 
 
 def test_sub_account_update_compares_nested_destinations():
@@ -1342,6 +1345,23 @@ def test_webhook_registration_tools_stay_confirmed(real_tools):
 def test_irreversible_submission_tools_stay_confirmed(real_tools):
     _tools, gated = real_tools
     assert "whatsapp_templates_create" in gated
+
+
+def test_digit_collection_stays_confirmed(real_tools):
+    _tools, gated = real_tools
+    assert "call_control_collect" in gated
+
+
+def test_digit_collection_preview_shows_the_prompt_and_the_call():
+    arguments = {
+        "id": "c1",
+        "max_digits": 1,
+        "prompt": {"say": {"text": "Press 1 for sales.", "voice": "Joanna"}},
+    }
+    lookups = {"/v1/calls/c1": {"call": {"from": "15550100", "to": "15550199"}}}
+    text = _preview("call_control_collect", arguments, lookups)
+    assert "Press 1 for sales." in text
+    assert "call: 15550100 → 15550199" in text
 
 
 PAID_TOOLS = (

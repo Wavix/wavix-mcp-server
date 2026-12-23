@@ -1,3 +1,4 @@
+import copy
 import json
 import logging
 import os
@@ -20,6 +21,7 @@ from fastmcp.utilities.openapi.models import HTTPRoute
 from mcp.types import ToolAnnotations
 
 from . import analytics, scopes
+from .attribution import SourceLogMiddleware
 from .auth import build_auth_provider, mcp_path
 from .confirmation import (
     ALWAYS_CONFIRMED,
@@ -31,7 +33,13 @@ from .confirmation import (
 from .docs import register_api_spec, register_docs
 from .instructions import build_instructions, require_fragments
 from .scope_filter import ScopeFilterMiddleware
-from .secret_redaction import SecretRedactionMiddleware, secret_field_for_tool
+from .secret_redaction import (
+    HIDDEN_FIELDS_KEY,
+    SECRET_INPUTS_BY_TOOL,
+    SecretRedactionMiddleware,
+    secret_field_for_tool,
+)
+from .skills import WavixSkillsProvider
 from .spec import spec_text
 from .toolsets import ToolsetFilterMiddleware
 
@@ -54,7 +62,9 @@ BINARY_STREAM_ENDPOINTS: tuple[tuple[str, str], ...] = (
 # NDJSON exports (`*_all`) would blow past Anthropic's max tool-response size —
 # their JSON-paginated siblings return the same data. Multipart file uploads
 # can't be driven through an MCP client. The invoice PDF download is excluded by
-# product decision (Anthropic listing prep) rather than surfaced as a URL.
+# product decision (Anthropic listing prep) rather than surfaced as a URL. Checking
+# a one-time code, creating a SIP trunk (needs a password) and creating a widget
+# token (returns the token) would make the server collect or return credentials.
 EXCLUDED_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("/v1/cdrs/all", "get"),
     ("/v3/messages/all", "get"),
@@ -62,6 +72,9 @@ EXCLUDED_ENDPOINTS: tuple[tuple[str, str], ...] = (
     ("/v1/numbers/papers", "post"),
     ("/v3/10dlc/brands/{brand_id}/evidence", "post"),
     ("/v1/billing/invoices/{id}", "get"),
+    ("/v1/two-fa/verification/{session_id}/check", "post"),
+    ("/v1/trunks", "post"),
+    ("/v2/webrtc/tokens", "post"),
 )
 
 INSTRUCTIONS = build_instructions(None)
@@ -359,8 +372,34 @@ def _remove_property(schema: dict[str, Any], field: str, seen: set[int]) -> None
         _remove_property(sub, field, seen)
 
 
+def _own_json_schemas(content: Any) -> Any:
+    if not isinstance(content, dict):
+        return
+    for ct, mt in content.items():
+        if (
+            _is_json_content_type(ct)
+            and isinstance(mt, dict)
+            and isinstance(mt.get("schema"), dict)
+        ):
+            mt["schema"] = copy.deepcopy(mt["schema"])
+            yield mt["schema"]
+
+
+def _declare_hidden_fields(schema: dict[str, Any]) -> None:
+    props = schema.get("properties")
+    if isinstance(props, dict):
+        props[HIDDEN_FIELDS_KEY] = {
+            "type": "array",
+            "description": "Secret fields removed from this response, each with where the user "
+            "can see it.",
+            "items": {
+                "type": "object",
+                "properties": {"field": {"type": "string"}, "where": {"type": "string"}},
+            },
+        }
+
+
 def _strip_secret_fields(spec: dict[str, Any]) -> dict[str, Any]:
-    seen: set[int] = set()
     for path_item in (spec.get("paths") or {}).values():
         if not isinstance(path_item, dict):
             continue
@@ -369,19 +408,21 @@ def _strip_secret_fields(spec: dict[str, Any]) -> dict[str, Any]:
             if not isinstance(op, dict):
                 continue
             operation_id = op.get("operationId")
-            field = secret_field_for_tool(operation_id) if isinstance(operation_id, str) else None
-            if field is None:
+            if not isinstance(operation_id, str):
                 continue
-            for response in (op.get("responses") or {}).values():
-                content = (response or {}).get("content")
-                if not isinstance(content, dict):
+            secret_input = SECRET_INPUTS_BY_TOOL.get(operation_id)
+            if secret_input is not None:
+                for root in _own_json_schemas((op.get("requestBody") or {}).get("content")):
+                    _remove_property(root, secret_input, set())
+            secret = secret_field_for_tool(operation_id)
+            if secret is None:
+                continue
+            for status, response in (op.get("responses") or {}).items():
+                if not str(status).startswith("2"):
                     continue
-                for ct, mt in content.items():
-                    if not _is_json_content_type(ct) or not isinstance(mt, dict):
-                        continue
-                    root = mt.get("schema")
-                    if isinstance(root, dict):
-                        _remove_property(root, field, seen)
+                for root in _own_json_schemas((response or {}).get("content")):
+                    _remove_property(root, secret.name, set())
+                    _declare_hidden_fields(root)
     return spec
 
 
@@ -871,10 +912,12 @@ def build_server() -> FastMCP:
     _register_binary_redirect_tools(mcp, api_client, base_url)
     register_docs(mcp, docs_client)
     register_api_spec(mcp, docs_client)
+    mcp.add_provider(WavixSkillsProvider(docs_client))
 
     tool_routes = {**_TOOL_ROUTES, **_HAND_TOOL_ROUTES}
     tool_toolsets = _resolve_toolsets(spec)
     mcp.add_middleware(ToolsetFilterMiddleware(tool_toolsets, _spec_toolsets(spec)))
+    mcp.add_middleware(SourceLogMiddleware())
     _require_gated_tools(_CONFIRMED_TOOLS)
     _warn_on_never_gated_tools(tool_routes)
     mcp.add_middleware(ScopeFilterMiddleware(tool_routes))

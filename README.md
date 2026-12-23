@@ -17,6 +17,7 @@ The fastest way to use this MCP server is the **hosted endpoint** at `https://mc
 - [Examples](#examples)
 - [Tools](#tools) → [full catalogue in TOOLS.md](TOOLS.md)
 - [Choosing toolsets](#choosing-toolsets)
+- [Plugin attribution](#plugin-attribution)
 - [Resources](#resources)
 - [Authentication](#authentication) ([best practices](#best-practices), [if a token is compromised](#if-a-token-is-compromised))
 - [Troubleshooting](#troubleshooting)
@@ -31,7 +32,7 @@ The fastest way to use this MCP server is the **hosted endpoint** at `https://mc
 | Transport | Streamable HTTP |
 | Auth | Sign in with a Wavix account (OAuth 2.1), **or** `Authorization: Bearer <api_key>` |
 | Tools | see [TOOLS.md](TOOLS.md) |
-| Resources | Wavix docs + OpenAPI spec (auto-discovered) |
+| Resources | Wavix docs + OpenAPI spec (auto-discovered) + agent skills |
 
 Get a Wavix API key from the [Wavix Console](https://wavix.com) → **Administration → API keys → Create new**.
 
@@ -234,9 +235,9 @@ The agent calls `sms_and_mms_messages_send` with `from`, `to`, and `text`. Retur
 
 ### Run a 2FA verification
 
-> *Prompt:* "Send a 2FA verification code to +13105550100 via SMS. When I give you the code I receive, check whether it's correct."
+> *Prompt:* "Send a 2FA verification code to +13105550100 via SMS, then show me its delivery events."
 
-The agent calls `two_fa_verification_create`, waits for you to share the code that arrives via SMS, then calls `two_fa_verification_check`. Useful for prototyping passwordless flows without writing integration code.
+The agent calls `two_fa_verification_create`, then `two_fa_events_list` for the verification's `session_id`. Your application checks the code the user enters with the Wavix API; the MCP server does not take one-time codes.
 
 ### Find and buy a phone number
 
@@ -302,8 +303,8 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 | `calls` | Start, control and stream live calls; voice campaigns; speech analytics transcription | 13 |
 | `messaging` | SMS and MMS, WhatsApp, 10DLC, link shortener | 57 |
 | `numbers` | Search, buy and manage phone numbers; cart | 14 |
-| `verification` | 2FA and number validation | 9 |
-| `voice_config` | SIP trunks, WebRTC, call webhooks | 13 |
+| `verification` | 2FA and number validation | 8 |
+| `voice_config` | SIP trunks, WebRTC, call webhooks | 11 |
 | `voice_history` | CDRs, call recordings, speech analytics, campaign results | 12 |
 
 #### `account`
@@ -424,7 +425,6 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 - `two_fa_events_list` — List 2FA verification events
 - `two_fa_sessions_list` — List 2FA verifications
 - `two_fa_verification_cancel` — Cancel a 2FA verification
-- `two_fa_verification_check` — Validate a code
 - `two_fa_verification_create` — Create a 2FA Verification
 - `two_fa_verification_resend` — Resend a code
 
@@ -433,12 +433,10 @@ Every tool belongs to one toolset. Add `?toolsets=<name>[,<name>]` to the connec
 - `call_webhooks_create` — Create a call webhook
 - `call_webhooks_delete` — Delete a call webhook
 - `call_webhooks_list` — List call webhooks
-- `sip_trunks_create` — Create a SIP trunk
 - `sip_trunks_delete` — Delete a SIP trunk
 - `sip_trunks_get` — Retrieve a SIP trunk
 - `sip_trunks_list` — List SIP trunks
 - `sip_trunks_update` — Update a SIP trunk
-- `webrtc_tokens_create` — Create a widget token
 - `webrtc_tokens_delete` — Delete a widget token
 - `webrtc_tokens_get` — Retrieve a widget token
 - `webrtc_tokens_list` — List widget tokens
@@ -480,6 +478,23 @@ https://mcp.wavix.com/mcp?toolsets=numbers,messaging
 
 The tools of each toolset are listed under [Toolsets](#toolsets) above.
 
+## Plugin attribution
+
+A client may send the header `x-wavix-mcp-source: <name>` to say which plugin or integration it connects through. The name is letters, digits and dashes, up to 64 characters, starting with a letter or digit; it is case-insensitive and recorded in lowercase. The value is self-reported by the client and not verified. The server records it in its logs and usage analytics. A missing or malformed value is ignored and never changes the tools a connection gets. `cursor-plugin` and the other `*-plugin` values are reserved for the Wavix plugins; an integration of your own picks another name.
+
+Example:
+
+```json
+{
+  "mcpServers": {
+    "wavix": {
+      "url": "https://mcp.wavix.com/mcp",
+      "headers": {"x-wavix-mcp-source": "my-integration"}
+    }
+  }
+}
+```
+
 ## Resources
 
 In addition to tools, the server exposes Wavix documentation as MCP **Resources**, so the model can pull authoritative context on demand instead of guessing from prior knowledge.
@@ -488,10 +503,11 @@ In addition to tools, the server exposes Wavix documentation as MCP **Resources*
 | --- | --- |
 | `wavix://docs/<path>` | Documentation pages from [docs.wavix.com](https://docs.wavix.com) (auto-discovered via [`llms.txt`](https://llmstxt.org/)). |
 | `wavix://api/openapi.yaml` | The full Wavix OpenAPI 3.0 specification. |
+| `skill://<name>/SKILL.md` | The Wavix agent skills from [github.com/Wavix/ai](https://github.com/Wavix/ai), one per task, with their reference files under `skill://<name>/references/` (cached for 24 hours). |
 
-Both sources — [docs.wavix.com](https://docs.wavix.com) and the [Wavix OpenAPI spec](https://github.com/Wavix/wavix-openapi) — are publicly available and can be browsed directly without authentication.
+All sources — [docs.wavix.com](https://docs.wavix.com), the [Wavix OpenAPI spec](https://github.com/Wavix/wavix-openapi) and [Wavix/ai](https://github.com/Wavix/ai) — are publicly available and can be browsed directly without authentication.
 
-Resources are fetched lazily on `resources/read` and cached server-side with a 1-hour TTL. The upstream Bearer token is **never** forwarded to documentation hosts — only to `api.wavix.com`.
+Documentation pages are fetched lazily on `resources/read` and cached server-side for 1 hour; skills are fetched on `resources/list` and `resources/read` and cached for 24 hours. The upstream Bearer token is **never** forwarded to documentation hosts — only to `api.wavix.com`.
 
 ## Authentication
 
@@ -557,7 +573,7 @@ In either case, review `billing_transactions_list` and `cdrs_list` for unexpecte
 ## Compatibility & limits
 
 - Compatible with any MCP client supporting **Streamable HTTP** transport (Claude Desktop / Web / Code, Cursor 2.4+, VS Code, Windsurf, custom MCP SDKs) and any agent framework with an MCP client adapter.
-- Every tool annotated with `destructiveHint`, plus `call_webhooks_create`, `sip_trunks_update` and `sub_accounts_update`, runs in two steps: the first call returns a preview and a single-use `confirmation_token` (valid 5 minutes), and the action runs only when the tool is called again with the same arguments and that token. Any MCP client can do this; no client-side confirmation support is needed.
+- Every tool annotated with `destructiveHint`, plus `call_control_collect`, `call_webhooks_create`, `sip_trunks_update` and `sub_accounts_update`, runs in two steps: the first call returns a preview and a single-use `confirmation_token` (valid 5 minutes), and the action runs only when the tool is called again with the same arguments and that token. Any MCP client can do this; no client-side confirmation support is needed.
 - Older clients may enforce a per-server tool cap; upgrade to a recent version to access the full catalogue.
 - Rate limits and usage charges follow your Wavix account plan. See [Wavix pricing](https://wavix.com/pricing).
 

@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-23
+
+### Added
+
+- The Wavix agent skills from github.com/Wavix/ai are available as MCP resources at `skill://<name>/SKILL.md`, with their reference files under `skill://<name>/references/`. The server fetches them on first use and caches them for 24 hours.
+- A client can send the `x-wavix-mcp-source` header to name the plugin it connects through. The value is logged and included in usage analytics. It never changes the tools a connection gets, and a missing or malformed value is ignored.
+
+### Changed
+
+- `call_control_collect` now runs in two steps, because it can play a prompt to the person on the call. The first call plays and collects nothing and returns a preview with a `confirmation_token`; collection starts when the tool is called again with the same arguments and that token. The tool is now marked as destructive.
+- `sip_trunks_*` results no longer include the trunk's `access_token`, and `whatsapp_webhooks_*` results no longer include the signing `secret`. A result that had such a field carries `hidden_fields`, a list of `{field, where}` entries that say where the user can see the value.
+- The `whatsapp_messages_send` description explains how to fill in carousel templates: one `template.carousel.cards` entry per card, in the template's order, with media that matches the card header. The WhatsApp template tools state that a carousel template can be sent only when its status is `approved`.
+
+### Removed
+
+- **Breaking:** `sip_trunks_create` is no longer a tool, because it takes a password. Create SIP trunks in the Wavix portal or with `POST /v1/trunks`.
+- **Breaking:** `two_fa_verification_check` is no longer a tool, because it takes a one-time code. Check codes from your application with `POST /v1/two-fa/verification/{session_id}/check`.
+- **Breaking:** `webrtc_tokens_create` is no longer a tool, because it returns a token. Create Wavix Embeddable widget tokens with `POST /v2/webrtc/tokens`.
+- **Breaking:** `sip_trunks_update` no longer accepts `password`. Change a SIP trunk's password in the Wavix portal or with `PUT /v1/trunks/{id}`.
+
 ## [1.4.4] - 2026-12-09
 
 ### Changed
@@ -194,7 +214,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invoice download and 10DLC evidence upload are excluded from the tool surface.
 - The OAuth issuer is advertised without an RFC 8414-breaking trailing slash.
 
-[Unreleased]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.4...HEAD
+[Unreleased]: https://github.com/Wavix/wavix-mcp-server/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.4...v2.0.0
 [1.4.4]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.2...v1.4.3
 [1.4.2]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.1...v1.4.2
