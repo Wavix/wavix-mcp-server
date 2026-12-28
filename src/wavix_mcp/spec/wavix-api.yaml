@@ -10,7 +10,7 @@ info:
     name: Wavix
     url: https://wavix.com
     email: support@wavix.com
-  version: 3.7.1
+  version: 3.8.0
 servers:
   - url: https://api.wavix.com
     description: https://api.wavix.com
@@ -387,6 +387,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
         - name: per_page
           in: query
           description: Number of records to return per page. Default `25`.
@@ -394,6 +395,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
       responses:
         '200':
           description: Returns a paginated list of SIP trunks.
@@ -431,6 +433,8 @@ paths:
                       total: 1
                       per_page: 25
                       total_pages: 1
+        '400':
+          $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -679,6 +683,12 @@ paths:
           $ref: '#/components/responses/ForbiddenErrorResponse'
         '404':
           $ref: '#/components/responses/NotFoundErrorResponse'
+        '422':
+          description: Request failed, and the SIP trunk is unchanged. An `allowed_ips` item is incomplete or names an IP address ID that isn't found, `ip_restrict` is `true` with no allowed IP address left, or a field value fails validation. `message` describes the cause.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
       deprecated: false
     delete:
       tags:
@@ -776,6 +786,8 @@ paths:
                       - id: 8650
                         has_provinces_or_states: true
                         name: Australia
+        '400':
+          $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -1522,6 +1534,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 2
         - name: per_page
           in: query
@@ -1531,6 +1544,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 50
       responses:
         '200':
@@ -1608,7 +1622,7 @@ paths:
       tags:
         - My numbers
       summary: Release phone numbers
-      description: Releases the listed phone numbers back to stock. Selection accepts either `ids` (record IDs) or `dids` (phone numbers), but not both.
+      description: Releases the listed phone numbers back to stock. Selection accepts either `ids[]` (record IDs) or `dids` (phone numbers), but not both.
       operationId: my_numbers_delete
       security:
         - bearerAuth:
@@ -1623,23 +1637,26 @@ paths:
         expose: true
         toolset: numbers
       parameters:
-        - name: ids
+        - name: ids[]
+          x-fern-parameter-name: ids
           in: query
-          description: Record IDs of the phone numbers to release. Mutually exclusive with `dids`.
+          description: Record IDs of the phone numbers to release, one `ids[]` per ID. Mutually exclusive with `dids`.
           required: false
           schema:
             type: array
             items:
               type: integer
+              minimum: 1
+              maximum: 2147483647
             example:
-              - 47832123321
-              - 47832123324
-              - 478321233215
+              - 4783212
+              - 4783213
+              - 4783215
           style: form
           explode: true
         - name: dids
           in: query
-          description: Comma-separated phone numbers to release. Mutually exclusive with `ids`.
+          description: Comma-separated phone numbers to release. Mutually exclusive with `ids[]`.
           required: false
           schema:
             type: string
@@ -1656,6 +1673,8 @@ paths:
                 default:
                   value:
                     success: true
+        '400':
+          $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -1712,6 +1731,12 @@ paths:
           $ref: '#/components/responses/ForbiddenErrorResponse'
         '404':
           $ref: '#/components/responses/NotFoundErrorResponse'
+        '422':
+          description: Request failed. `ids` is empty or has more than 100 items, no phone number of the account matches an ID, or a field value fails validation. `message` describes the cause.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
       deprecated: false
   /v1/numbers/{id}:
     get:
@@ -1905,6 +1930,7 @@ paths:
               properties:
                 did_ids:
                   type: string
+                  pattern: ^[0-9]+(,[0-9]+)*$
                   description: Comma-separated record IDs of the phone numbers the document applies to.
                   example: '2321'
                 doc_attachment:
@@ -1913,7 +1939,7 @@ paths:
                   format: binary
                 doc_id:
                   $ref: '#/components/schemas/DocumentType'
-        required: false
+        required: true
       responses:
         '200':
           description: Returns the uploaded documents and their review status.
@@ -2044,16 +2070,18 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 1
         - name: per_page
           in: query
-          description: Number of records to return per page. Default `25`.
+          description: Number of records to return per page. Default `100`.
           style: form
           explode: true
           schema:
             type: integer
             format: int32
-            default: 25
+            minimum: 1
+            default: 100
             example: 25
       responses:
         '200':
@@ -2088,13 +2116,15 @@ paths:
                       total: 101
                       total_pages: 5
         '400':
-          $ref: '#/components/responses/BadRequestErrorResponse'
+          $ref: '#/components/responses/CDRSearchBadRequestResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
           $ref: '#/components/responses/ForbiddenErrorResponse'
         '404':
           $ref: '#/components/responses/NotFoundErrorResponse'
+        '503':
+          $ref: '#/components/responses/CDRSearchUnavailableResponse'
       deprecated: false
     post:
       tags:
@@ -2156,12 +2186,16 @@ paths:
                       per_page: 25
                       total: 101
                       total_pages: 5
+        '400':
+          $ref: '#/components/responses/CDRSearchBadRequestResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
           $ref: '#/components/responses/ForbiddenErrorResponse'
         '422':
           $ref: '#/components/responses/ValidationErrorResponse'
+        '503':
+          $ref: '#/components/responses/CDRSearchUnavailableResponse'
       deprecated: false
   /v1/cdrs/{call_id}/retranscribe:
     put:
@@ -2540,7 +2574,7 @@ paths:
             example: 99df5ffd-962a-410f-bcce-d08f1f7f328c
         - name: page
           in: query
-          description: Page number to retrieve. Default `1`.
+          description: Not used. The stream returns every matching call.
           style: form
           explode: true
           schema:
@@ -2549,14 +2583,13 @@ paths:
             example: 1
         - name: per_page
           in: query
-          description: Number of records to return per page. Default `25`.
+          description: Not used. The stream returns every matching call.
           style: form
           explode: true
           schema:
             type: integer
             format: int32
-            default: 25
-            example: 25
+            example: 100
       responses:
         '200':
           description: Returns the matching CDRs as an NDJSON stream, one CDR object per line. The example shows one line.
@@ -2592,6 +2625,8 @@ paths:
                 per_minute: '0.0059'
                 to: '12565378257'
                 uuid: 99df5ffd-962a-410f-bcce-d08f1f7f328c
+        '400':
+          $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -2665,9 +2700,10 @@ paths:
             type: string
             format: uuid
             example: aa566501-c591-4a8b-b3b9-cc1295398b72
-        - name: sip_trunks
+        - name: sip_trunks[]
+          x-fern-parameter-name: sip_trunks
           in: query
-          description: Filters recordings of outbound calls placed through the listed SIP trunk logins.
+          description: Filters recordings of outbound calls placed through the listed SIP trunk logins, one `sip_trunks[]` per login.
           required: false
           style: form
           explode: true
@@ -2686,6 +2722,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 1
         - name: per_page
           in: query
@@ -2695,6 +2732,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             default: 25
             example: 25
       responses:
@@ -2962,15 +3000,18 @@ paths:
                   format: binary
                 callback_url:
                   type: string
-                  description: URL that receives the POST callback when transcription completes.
+                  format: uri
+                  pattern: ^https?://
+                  minLength: 1
+                  description: URL that receives the POST callback when transcription completes. Must be an `http` or `https` URL.
                   example: https://you-site.com/webhook
                 insights:
                   type: boolean
                   description: When `true`, generates conversation insights alongside the transcript.
                   example: true
-        required: false
+        required: true
       responses:
-        '200':
+        '201':
           description: Returns the transcription `request_id` for the uploaded file.
           headers: {}
           content:
@@ -4631,6 +4672,8 @@ paths:
                 default:
                   value:
                     success: true
+        '204':
+          description: Returns no content. An opt-out for this phone number and Sender ID already exists, so nothing changes.
         '400':
           $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
@@ -4783,6 +4826,9 @@ paths:
           explode: true
           schema:
             type: string
+            enum:
+              - inbound
+              - outbound
             example: outbound
         - name: from
           in: query
@@ -5006,6 +5052,9 @@ paths:
           explode: true
           schema:
             type: string
+            enum:
+              - inbound
+              - outbound
             example: outbound
         - name: from
           in: query
@@ -5091,6 +5140,8 @@ paths:
                 sent_at: '2022-04-14T13:51:16.096Z'
                 delivered_at: '2022-04-14T13:51:16.096Z'
                 error_message: ''
+        '400':
+          $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -7778,6 +7829,19 @@ paths:
                     message: Request failed. The feature is disabled for the account.
         '404':
           $ref: '#/components/responses/NotFoundErrorResponse'
+        '422':
+          description: Request failed. Your account has no subscription to the `subscription_category` events.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecordNotFoundErrorResponse'
+              examples:
+                no_subscription:
+                  summary: No subscription
+                  value:
+                    success: false
+                    message: No subscription to the number events
       deprecated: false
   /v3/10dlc/brands/{brand_id}/campaigns/{campaign_id}/numbers/{number}:
     post:
@@ -8409,7 +8473,26 @@ paths:
                       caller_id: org_123
                       contact: contact
         '400':
-          $ref: '#/components/responses/BadRequestErrorResponse'
+          description: Request failed. A required `voice_campaign` field is missing or has the wrong type, and `message` is a string that names it; or `callback_url` isn't an `http` or `https` URL, and `message` is an array of every validation error in the request.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VoiceCampaignErrorResponse'
+              examples:
+                missing_parameter:
+                  summary: Missing parameter
+                  value:
+                    success: false
+                    error: true
+                    message: Missing or invalid parameter voice_campaign
+                invalid_callback_url:
+                  summary: Invalid callback URL
+                  value:
+                    success: false
+                    error: true
+                    message:
+                      - Missing of invalid parameter callback_url
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -8417,16 +8500,26 @@ paths:
         '404':
           $ref: '#/components/responses/NotFoundErrorResponse'
         '422':
-          description: Returns when the account has insufficient funds to launch the campaign.
+          description: The campaign wasn't launched. `message` is an array of errors when `contact` isn't a valid phone number in E.164 format, `caller_id` isn't an active number on the account, the call flow isn't found or isn't approved, or the launch failed. `message` is the string `Insufficient funds` when the account balance is too low.
           headers: {}
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/RecordNotFoundErrorResponse'
+                $ref: '#/components/schemas/VoiceCampaignErrorResponse'
               examples:
-                default:
+                validation_failed:
+                  summary: Validation failed
                   value:
                     success: false
+                    error: true
+                    message:
+                      - Phone number must be a valid number in E.164 format
+                      - Caller ID must be an active DID number on your account
+                insufficient_funds:
+                  summary: Insufficient funds
+                  value:
+                    success: false
+                    error: true
                     message: Insufficient funds
       deprecated: false
   /v1/voice-campaigns/{id}:
@@ -8905,7 +8998,7 @@ paths:
                     destination: '447919433768'
                     created_at: '2022-02-16T13:41:38.000Z'
         '400':
-          description: Returns a validation error when a required field is missing or invalid.
+          description: Request failed. A required field is missing or invalid, the verification is completed, expired, invalid, canceled, or failed, the channel isn't set up on the service, the resend limit is reached, or the last code was sent too recently.
           content:
             application/json:
               schema:
@@ -8920,7 +9013,17 @@ paths:
         '403':
           $ref: '#/components/responses/ForbiddenErrorResponse'
         '404':
-          $ref: '#/components/responses/NotFoundErrorResponse'
+          description: Returns when no verification matches `session_id`, or the 2FA service of the verification is deleted.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundErrorResponse'
+              examples:
+                default:
+                  value:
+                    success: false
+                    message: 2FA verification session with ID=2953d4308f2e11ecb75fcdafd6d2d687 cannot be found
         '422':
           $ref: '#/components/responses/ValidationErrorResponse'
       deprecated: false
@@ -8974,7 +9077,7 @@ paths:
                   value:
                     is_valid: true
         '400':
-          description: Returns a validation error when a required field is missing or invalid.
+          description: Request failed. A required field is missing or invalid, or the verification is completed, expired, invalid, or canceled.
           content:
             application/json:
               schema:
@@ -8989,9 +9092,29 @@ paths:
         '403':
           $ref: '#/components/responses/ForbiddenErrorResponse'
         '404':
-          $ref: '#/components/responses/NotFoundErrorResponse'
+          description: Returns when no verification matches `session_id`.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotFoundErrorResponse'
+              examples:
+                default:
+                  value:
+                    success: false
+                    message: 2FA verification session with ID=2953d4308f2e11ecb75fcdafd6d2d687 cannot be found
         '429':
-          $ref: '#/components/responses/TooManyRequestsErrorResponse'
+          description: Request failed. The verification used all its attempts, or its status is already `failed`. The verification status becomes `failed`. Create a new verification to send another code.
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TooManyRequestsErrorResponse'
+              examples:
+                default:
+                  value:
+                    success: false
+                    message: Verification is failed, max number of attempts reached
       deprecated: false
   /v1/two-fa/verification/{session_id}/cancel:
     patch:
@@ -9218,6 +9341,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 1
         - name: per_page
           in: query
@@ -9227,6 +9351,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 25
       responses:
         '200':
@@ -9298,6 +9423,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 1
         - name: per_page
           in: query
@@ -9307,6 +9433,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
             example: 25
       responses:
         '200':
@@ -9602,6 +9729,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
         - name: per_page
           in: query
           description: Number of records to return per page. Default `25`.
@@ -9610,6 +9738,7 @@ paths:
           schema:
             type: integer
             format: int32
+            minimum: 1
       responses:
         '200':
           description: Returns a paginated list of sub-accounts.
@@ -9638,6 +9767,8 @@ paths:
                       per_page: 25
                       total: 123
                       total_pages: 123
+        '400':
+          $ref: '#/components/responses/BadRequestErrorResponse'
         '401':
           $ref: '#/components/responses/UnauthorizedErrorResponse'
         '403':
@@ -13841,8 +13972,10 @@ components:
           description: Caller ID associated with the SIP trunk. Contains `null` if no Caller ID is set, or an empty string if multiple Caller IDs are allowed.
           example: '12345678900'
         label:
-          type: string
-          description: User-defined name of the SIP trunk
+          type:
+            - string
+            - 'null'
+          description: User-defined name of the SIP trunk. `null` when the trunk has no name.
           example: My trunk
         auth_method:
           description: SIP trunk authentication method. Can be either `Digest` or `IP auth`.
@@ -14058,9 +14191,7 @@ components:
           description: Indicates whether SIP trunk registration is allowed from only specific public static IP addresses. When set to `true`, the `allowed_ips` parameter must be provided.
           example: false
         allowed_ips:
-          type:
-            - array
-            - 'null'
+          type: array
           description: A list of public static IP addresses allowed to register with the SIP trunk
           items:
             type: object
@@ -14092,6 +14223,7 @@ components:
         max_call_cost:
           type: number
           format: decimal
+          multipleOf: 0.01
           description: Maximum cost for an outbound call, in USD
           example: 0.18
         channels_restrict:
@@ -14188,8 +14320,10 @@ components:
           description: Caller ID configured on the SIP trunk. Contains `null` if no Caller ID is set, or an empty string if multiple Caller IDs are allowed.
           example: '12345678900'
         label:
-          type: string
-          description: User-defined name of the SIP trunk
+          type:
+            - string
+            - 'null'
+          description: User-defined name of the SIP trunk. `null` when the trunk has no name.
           example: My trunk
         ip_restrict:
           type: boolean
@@ -14336,9 +14470,7 @@ components:
           description: Indicates whether SIP trunk registration is allowed from only specific public static IP addresses. It can be `true` only when the trunk has at least one allowed IP address, either already stored or sent in `allowed_ips`.
           example: false
         allowed_ips:
-          type:
-            - array
-            - 'null'
+          type: array
           description: Public static IP addresses to add to the list allowed to register with the SIP trunk. Addresses already on the list are kept.
           items:
             type: object
@@ -14370,6 +14502,7 @@ components:
         max_call_cost:
           type: number
           format: decimal
+          multipleOf: 0.01
           description: Maximum cost for an outbound call, in USD
           example: 0.18
         channels_restrict:
@@ -14911,15 +15044,19 @@ components:
           type: string
           description: Total inbound call duration in seconds for current month.
         added:
-          type: string
+          type:
+            - string
+            - 'null'
           format: date-time
-          description: Date and time the phone number was purchased in ISO 8601 format.
+          description: Date and time the phone number was purchased in ISO 8601 format. `null` when the purchase date isn't recorded.
           example: '2023-04-10T06:42:59.000Z'
         paid_until:
-          type: string
-          format: date
-          description: Date until which the number is paid.
-          example: '2023-12-07'
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: Date and time until which the number is paid, in ISO 8601 format. `null` when no paid period is recorded.
+          example: '2023-12-07T00:00:00.000Z'
         sms_enabled:
           type: boolean
           description: Indicates whether SMS is enabled.
@@ -15021,6 +15158,8 @@ components:
           type: array
           items:
             type: integer
+            minimum: 1
+            maximum: 2147483647
           description: |-
             Numbers (by ID) to apply the patch to. The same patch is
             applied to every listed number.
@@ -15240,6 +15379,28 @@ components:
           description: List of CDRs
         pagination:
           $ref: '#/components/schemas/Pagination'
+    CDRSearchErrorResponse:
+      title: CDRSearchErrorResponse
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+          description: Indicates whether the request was successful. Always `false` for this error.
+          example: false
+        error:
+          type: boolean
+          description: Error flag. Always `true` for this error.
+          example: true
+        message:
+          type: string
+          description: Human-readable description naming the missing or invalid request parameter. Absent when `type` is set.
+          example: Missing or invalid parameter from
+        type:
+          type: string
+          description: Present only when the `type` parameter, in the query or the request body, is not `placed` or `received`.
+          example: Invalid type
     TranscriptionFilter:
       title: TranscriptionFilter
       type: object
@@ -15399,13 +15560,15 @@ components:
           type: integer
           format: int32
           description: Page number to retrieve.
+          minimum: 1
           default: 1
           example: 1
         per_page:
           type: integer
           format: int32
           description: Number of records per page.
-          default: 25
+          minimum: 1
+          default: 100
           example: 25
     TranscriptionReference:
       title: TranscriptionReference
@@ -15549,8 +15712,11 @@ components:
       properties:
         language:
           $ref: '#/components/schemas/TranscriptionLanguage'
+          description: When `language` is `null` or omitted, the call's own language is used when it has one; otherwise the platform auto-detects the language.
         webhook_url:
           type: string
+          format: uri
+          pattern: ^https?://
           description: Webhook URL to receive status updates.
           example: https://site.webhook
     TranscriptTurn:
@@ -16062,7 +16228,10 @@ components:
       properties:
         callback_url:
           type: string
-          description: Callback URL for transcription status updates.
+          format: uri
+          pattern: ^https?://
+          minLength: 1
+          description: Callback URL for transcription status updates. Must be an `http` or `https` URL.
           example: https://you-site.com/webhook
         insights:
           type: boolean
@@ -16800,19 +16969,23 @@ components:
         - type
         - countries
         - usecase
+        - samples
       type: object
       additionalProperties: false
       properties:
         sender_id:
           type: string
-          description: Sender ID name. Can be either an alphanumeric string or a  phone number.
+          description: Sender ID name. For an alphanumeric Sender ID, 3 to 11 letters, digits, spaces, and `+ _ & -`, with at least one letter and no leading space. For a numeric one, a purchased SMS-enabled number, digits only.
+          pattern: ^(?:[0-9]+|[A-Za-z][A-Za-z0-9+_& -]{2,10}|[0-9+_&-][A-Za-z][A-Za-z0-9+_& -]{1,9}|[0-9+_&-][0-9+_& -][A-Za-z][A-Za-z0-9+_& -]{0,8}|[0-9+_&-][0-9+_& -]{2}[A-Za-z][A-Za-z0-9+_& -]{0,7}|[0-9+_&-][0-9+_& -]{3}[A-Za-z][A-Za-z0-9+_& -]{0,6}|[0-9+_&-][0-9+_& -]{4}[A-Za-z][A-Za-z0-9+_& -]{0,5}|[0-9+_&-][0-9+_& -]{5}[A-Za-z][A-Za-z0-9+_& -]{0,4}|[0-9+_&-][0-9+_& -]{6}[A-Za-z][A-Za-z0-9+_& -]{0,3}|[0-9+_&-][0-9+_& -]{7}[A-Za-z][A-Za-z0-9+_& -]{0,2}|[0-9+_&-][0-9+_& -]{8}[A-Za-z][A-Za-z0-9+_& -]{0,1}|[0-9+_&-][0-9+_& -]{9}[A-Za-z])$
           example: Wavix
         type:
           $ref: '#/components/schemas/SenderIDType'
         countries:
           type: array
+          minItems: 1
           items:
             type: string
+            pattern: ^[A-Za-z]{2}$
           description: Two-letter ISO country codes where the Sender ID is allowlisted.
         usecase:
           type: string
@@ -16834,9 +17007,12 @@ components:
           example: 1001-20000
         samples:
           type: array
+          minItems: 1
+          maxItems: 3
           items:
             type: string
-          description: Message samples.
+            minLength: 1
+          description: Examples of the messages you plan to send from the Sender ID, 1 to 3.
           example:
             - Sample message 1
             - Sample message 2
@@ -16981,11 +17157,13 @@ components:
       properties:
         number:
           type: string
-          description: Phone number to opt out.
+          description: Phone number to opt out, in E.164 format. The leading `+` is optional.
+          pattern: ^\+?[1-9][0-9]{6,14}$
           example: '16419252149'
         sender_id:
           type: string
           description: Sender ID. If omitted, the phone number is opted out of all messages.
+          minLength: 1
           example: '15072429497'
       example:
         number: '16419252149'
@@ -19833,6 +20011,34 @@ components:
               type: string
               description: Destination phone number the outbound call is placed to, in E.164 format.
               example: '16729923812'
+    VoiceCampaignErrorResponse:
+      title: VoiceCampaignErrorResponse
+      type: object
+      description: Error body that the voice campaign launch operation returns when the request is invalid or the campaign can't be launched.
+      additionalProperties: false
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          description: Indicates whether the request was successful. Always `false` for this error.
+          example: false
+        error:
+          type: boolean
+          description: Indicates that the request failed. Always `true` for this error.
+          example: true
+        message:
+          oneOf:
+            - type: string
+              description: A single error message.
+            - type: array
+              description: Every validation error found in the request, one message per error.
+              items:
+                type: string
+          description: Description of the error. A string for a single error, or an array of strings when the request fails validation.
+          example:
+            - Caller ID must be an active DID number on your account
     VoiceCampaignsGetResponse:
       type: object
       additionalProperties: false
@@ -19884,14 +20090,18 @@ components:
           type: string
           format: uri
           pattern: ^https://
+          maxLength: 255
           description: Fallback URL for expired or invalid links. Must be `https://` — same open-redirect/phishing considerations as `link` apply.
           example: https://examples.com/fallback
         phone:
           type: string
-          description: Phone number the short link is associated with, in E.164 format (without the leading `+`). Used to attribute click metrics returned by short link metrics list.
+          pattern: ^\+?[1-9][0-9]{6,14}$
+          maxLength: 255
+          description: Phone number the short link is associated with, in E.164 format. The leading `+` is optional. Used to attribute click metrics returned by short link metrics list.
           example: '15155982927'
         utm_campaign:
           type: string
+          maxLength: 255
           description: UTM campaign name for tracking insights.
           example: summer_promo
     ShortLinkResponse:
@@ -20162,6 +20372,7 @@ components:
       properties:
         code:
           type: string
+          minLength: 1
           description: The code entered by an end user
           example: '123456'
     TwoFactorVerificationCheckResponse:
@@ -20835,14 +21046,20 @@ components:
             - dlr_endpoint
           properties:
             sms_endpoint:
-              type: string
-              format: uri
-              description: Inbound messages webhook URL.
+              anyOf:
+                - type: string
+                  format: uri
+                - type: string
+                  const: ''
+              description: Inbound messages webhook URL. An empty string means the URL isn't set.
               example: https://examples.com/sms
             dlr_endpoint:
-              type: string
-              format: uri
-              description: Delivery report webhook URL.
+              anyOf:
+                - type: string
+                  format: uri
+                - type: string
+                  const: ''
+              description: Delivery report webhook URL. An empty string means the URL isn't set.
               example: https://examples.com/dlr
       example:
         id: 123
@@ -20952,14 +21169,20 @@ components:
             - dlr_endpoint
           properties:
             sms_endpoint:
-              type: string
-              format: uri
-              description: Inbound messages webhook URL.
+              anyOf:
+                - type: string
+                  format: uri
+                - type: string
+                  const: ''
+              description: Inbound messages webhook URL. An empty string means the URL isn't set.
               example: https://examples.com/sms
             dlr_endpoint:
-              type: string
-              format: uri
-              description: Delivery report webhook URL.
+              anyOf:
+                - type: string
+                  format: uri
+                - type: string
+                  const: ''
+              description: Delivery report webhook URL. An empty string means the URL isn't set.
               example: https://examples.com/dlr
       example:
         id: 123
@@ -21784,11 +22007,13 @@ components:
       properties:
         name:
           type: string
-          description: Template name, made of lowercase letters, digits, and underscores, up to 512 characters.
+          description: Template name, made of letters, digits, and underscores, up to 512 characters. The API stores the name in lowercase.
+          pattern: ^[A-Za-z0-9_]{1,512}$
           example: order_shipped
         language:
           type: string
           description: Template language code, such as `en` or `en_US`.
+          pattern: ^[a-z]{2,3}([_-][A-Za-z]{2,4})?$
           example: en_US
         category:
           type: string
@@ -22119,122 +22344,349 @@ components:
             $ref: '#/components/schemas/WhatsAppMessageListItem'
         pagination:
           $ref: '#/components/schemas/Pagination'
-    WhatsAppSendTemplateHeader:
-      title: WhatsAppSendTemplateHeader
-      description: Header content, required only when the template's `header` component needs one. Each `type` requires specific fields and rejects the others, as listed in the `type` description. Consumed in `template.header` by `whatsapp_messages_send`.
-      required:
-        - type
+    WhatsAppSendTemplateHeaderText:
+      title: WhatsAppSendTemplateHeaderText
+      description: Text header content with a `{{1}}` placeholder. Consumed in `template.header` by `whatsapp_messages_send`.
       type: object
       additionalProperties: false
+      required:
+        - type
+        - placeholder
       properties:
         type:
           type: string
-          description: |-
-            Header content type. Possible values:
-
-            - `text` — Text header with a `{{1}}` placeholder. Requires `placeholder`.
-            - `text_named_parameters` — Text header with a named placeholder. Requires `parameter_name` and `text`.
-            - `image` — Image header. Requires `media_url`.
-            - `video` — Video header. Requires `media_url`.
-            - `document` — Document header. Requires `media_url` and `filename`.
-            - `location` — Location header. Requires `latitude` and `longitude`.
-          enum:
-            - text
-            - text_named_parameters
-            - image
-            - video
-            - document
-            - location
+          const: text
+          description: Header content type, always `text`.
           example: text
         placeholder:
           type: string
-          description: Value for a `text` header's `{{1}}` placeholder.
+          description: Value for the header's `{{1}}` placeholder.
+          minLength: 1
           example: '#1001'
-        media_url:
-          type: string
-          description: Media URL for an `image`, `video`, or `document` header.
-          example: https://example.com/media/order-1001.pdf
-        filename:
-          type: string
-          description: Filename for a `document` header.
-          example: order-1001.pdf
-        latitude:
-          type: number
-          description: Latitude for a `location` header.
-          example: 52.3676
-        longitude:
-          type: number
-          description: Longitude for a `location` header.
-          example: 4.9041
-        parameter_name:
-          type: string
-          description: Placeholder name for a `text_named_parameters` header.
-          example: order_number
-        text:
-          type: string
-          description: Value for a `text_named_parameters` header.
-          example: '#1001'
-    WhatsAppSendTemplateButton:
-      title: WhatsAppSendTemplateButton
-      description: Dynamic values for one button of the template. Each `type` requires specific fields and rejects the others, as listed in the `type` description. Consumed in `template.buttons` by `whatsapp_messages_send`.
-      required:
-        - type
+    WhatsAppSendTemplateHeaderTextNamedParameters:
+      title: WhatsAppSendTemplateHeaderTextNamedParameters
+      description: Text header content with a named placeholder. Consumed in `template.header` by `whatsapp_messages_send`.
       type: object
       additionalProperties: false
+      required:
+        - type
+        - parameter_name
+        - text
       properties:
         type:
           type: string
-          description: |-
-            Button type. Possible values:
+          const: text_named_parameters
+          description: Header content type, always `text_named_parameters`.
+          example: text_named_parameters
+        parameter_name:
+          type: string
+          description: Name of the header's named placeholder.
+          minLength: 1
+          example: order_number
+        text:
+          type: string
+          description: Value for the header's named placeholder.
+          minLength: 1
+          example: '#1001'
+    WhatsAppSendTemplateHeaderImage:
+      title: WhatsAppSendTemplateHeaderImage
+      description: Image header content. Consumed in `template.header` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - media_url
+      properties:
+        type:
+          type: string
+          const: image
+          description: Header content type, always `image`.
+          example: image
+        media_url:
+          type: string
+          description: URL of the header's image.
+          minLength: 1
+          example: https://example.com/media/order-1001.jpg
+    WhatsAppSendTemplateHeaderVideo:
+      title: WhatsAppSendTemplateHeaderVideo
+      description: Video header content. Consumed in `template.header` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - media_url
+      properties:
+        type:
+          type: string
+          const: video
+          description: Header content type, always `video`.
+          example: video
+        media_url:
+          type: string
+          description: URL of the header's video.
+          minLength: 1
+          example: https://example.com/media/order-1001.mp4
+    WhatsAppSendTemplateHeaderDocument:
+      title: WhatsAppSendTemplateHeaderDocument
+      description: Document header content. Consumed in `template.header` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - media_url
+        - filename
+      properties:
+        type:
+          type: string
+          const: document
+          description: Header content type, always `document`.
+          example: document
+        media_url:
+          type: string
+          description: URL of the header's document.
+          minLength: 1
+          example: https://example.com/media/order-1001.pdf
+        filename:
+          type: string
+          description: File name the recipient sees for the document.
+          minLength: 1
+          example: order-1001.pdf
+    WhatsAppSendTemplateHeaderLocation:
+      title: WhatsAppSendTemplateHeaderLocation
+      description: Location header content. Consumed in `template.header` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - latitude
+        - longitude
+      properties:
+        type:
+          type: string
+          const: location
+          description: Header content type, always `location`.
+          example: location
+        latitude:
+          type: number
+          description: Latitude of the location, in degrees.
+          example: 52.3676
+        longitude:
+          type: number
+          description: Longitude of the location, in degrees.
+          example: 4.9041
+    WhatsAppSendTemplateHeader:
+      title: WhatsAppSendTemplateHeader
+      description: |-
+        Header content, required only when the template's `header` component needs one. Consumed in `template.header` by `whatsapp_messages_send`. The `type` field decides which other fields are required; each type rejects the fields of the others. Possible values:
 
-            - `quick_reply` — Sends a predefined reply. Requires `parameter`.
-            - `url` — Opens a URL. Requires `parameter`.
-            - `copy_code` — Copies a code to the clipboard. Requires `parameter`.
-            - `flow` — Opens a WhatsApp Flow. Accepts `flow_token` and `data`.
-            - `catalog` — Opens the business catalog. Accepts `thumbnail_product_retailer_id`.
-            - `multi_product` — Shows a message with several products. Requires `sections` and accepts `thumbnail_product_retailer_id`.
-            - `order_details` — Shows order details. Requires `action`.
-            - `voice_call` — Starts a voice call. Accepts `call_validity_period` and `call_context_payload`.
-          enum:
-            - quick_reply
-            - url
-            - copy_code
-            - flow
-            - catalog
-            - multi_product
-            - order_details
-            - voice_call
+        - `text` — Text header with a `{{1}}` placeholder. Requires `placeholder`.
+        - `text_named_parameters` — Text header with a named placeholder. Requires `parameter_name` and `text`.
+        - `image` — Image header. Requires `media_url`.
+        - `video` — Video header. Requires `media_url`.
+        - `document` — Document header. Requires `media_url` and `filename`.
+        - `location` — Location header. Requires `latitude` and `longitude`.
+      oneOf:
+        - $ref: '#/components/schemas/WhatsAppSendTemplateHeaderText'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateHeaderTextNamedParameters'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateHeaderImage'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateHeaderVideo'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateHeaderDocument'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateHeaderLocation'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/WhatsAppSendTemplateHeaderText'
+          text_named_parameters: '#/components/schemas/WhatsAppSendTemplateHeaderTextNamedParameters'
+          image: '#/components/schemas/WhatsAppSendTemplateHeaderImage'
+          video: '#/components/schemas/WhatsAppSendTemplateHeaderVideo'
+          document: '#/components/schemas/WhatsAppSendTemplateHeaderDocument'
+          location: '#/components/schemas/WhatsAppSendTemplateHeaderLocation'
+    WhatsAppSendTemplateButtonQuickReply:
+      title: WhatsAppSendTemplateButtonQuickReply
+      description: Dynamic value of a quick reply button. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - parameter
+      properties:
+        type:
+          type: string
+          const: quick_reply
+          description: Button type, always `quick_reply`.
+          example: quick_reply
+        parameter:
+          type: string
+          description: Dynamic value of the button. Must not begin with `wvx-ct:`, a prefix reserved for campaign buttons; such a request is rejected.
+          minLength: 1
+          example: '1001'
+    WhatsAppSendTemplateButtonURL:
+      title: WhatsAppSendTemplateButtonURL
+      description: Dynamic value of a URL button. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - parameter
+      properties:
+        type:
+          type: string
+          const: url
+          description: Button type, always `url`.
           example: url
         parameter:
           type: string
-          description: Dynamic value of a `quick_reply`, `url`, or `copy_code` button. Required for those types. A `quick_reply` value must not begin with `wvx-ct:`, a prefix reserved for campaign buttons; such a request is rejected.
+          description: Value appended to the button's link.
+          minLength: 1
           example: '1001'
+    WhatsAppSendTemplateButtonCopyCode:
+      title: WhatsAppSendTemplateButtonCopyCode
+      description: Dynamic value of a copy code button. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - parameter
+      properties:
+        type:
+          type: string
+          const: copy_code
+          description: Button type, always `copy_code`.
+          example: copy_code
+        parameter:
+          type: string
+          description: Code the button copies to the clipboard.
+          minLength: 1
+          example: SAVE20
+    WhatsAppSendTemplateButtonFlow:
+      title: WhatsAppSendTemplateButtonFlow
+      description: Values of a button that opens a WhatsApp Flow. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: flow
+          description: Button type, always `flow`.
+          example: flow
         flow_token:
           type: string
-          description: Flow token of a `flow` button.
+          description: Flow token passed to the Flow.
         data:
           type: object
-          description: Initial data passed to the Flow of a `flow` button.
+          description: Initial data passed to the Flow.
           additionalProperties: true
+    WhatsAppSendTemplateButtonCatalog:
+      title: WhatsAppSendTemplateButtonCatalog
+      description: Values of a button that opens the business catalog. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: catalog
+          description: Button type, always `catalog`.
+          example: catalog
         thumbnail_product_retailer_id:
           type: string
-          description: Retailer ID of the product shown as the thumbnail of a `catalog` or `multi_product` button.
+          description: Retailer ID of the product shown as the button's thumbnail.
+    WhatsAppSendTemplateButtonMultiProduct:
+      title: WhatsAppSendTemplateButtonMultiProduct
+      description: Values of a button that shows several products. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - sections
+      properties:
+        type:
+          type: string
+          const: multi_product
+          description: Button type, always `multi_product`.
+          example: multi_product
+        thumbnail_product_retailer_id:
+          type: string
+          description: Retailer ID of the product shown as the button's thumbnail.
         sections:
           type: array
-          description: Product sections of a `multi_product` button. Required for that type.
+          description: Product sections shown by the button.
           items:
             type: object
             additionalProperties: true
+    WhatsAppSendTemplateButtonOrderDetails:
+      title: WhatsAppSendTemplateButtonOrderDetails
+      description: Values of a button that shows order details. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - action
+      properties:
+        type:
+          type: string
+          const: order_details
+          description: Button type, always `order_details`.
+          example: order_details
         action:
           type: object
-          description: Order details of an `order_details` button. Required for that type.
+          description: Order details shown by the button.
           additionalProperties: true
+    WhatsAppSendTemplateButtonVoiceCall:
+      title: WhatsAppSendTemplateButtonVoiceCall
+      description: Values of a button that starts a voice call. Consumed in `template.buttons` by `whatsapp_messages_send`.
+      type: object
+      additionalProperties: false
+      required:
+        - type
+      properties:
+        type:
+          type: string
+          const: voice_call
+          description: Button type, always `voice_call`.
+          example: voice_call
         call_validity_period:
           type: integer
-          description: How long a `voice_call` button stays valid.
+          description: How long the button stays valid.
         call_context_payload:
           type: string
-          description: Context payload returned with a call started from a `voice_call` button.
+          description: Context payload returned with a call started from the button.
+    WhatsAppSendTemplateButton:
+      title: WhatsAppSendTemplateButton
+      description: |-
+        Dynamic values for one button of the template. Consumed in `template.buttons` by `whatsapp_messages_send`. The `type` field decides which other fields are required or accepted; each type rejects the fields of the others. Possible values:
+
+        - `quick_reply` — Sends a predefined reply. Requires `parameter`.
+        - `url` — Opens a URL. Requires `parameter`.
+        - `copy_code` — Copies a code to the clipboard. Requires `parameter`.
+        - `flow` — Opens a WhatsApp Flow. Accepts `flow_token` and `data`.
+        - `catalog` — Opens the business catalog. Accepts `thumbnail_product_retailer_id`.
+        - `multi_product` — Shows a message with several products. Requires `sections` and accepts `thumbnail_product_retailer_id`.
+        - `order_details` — Shows order details. Requires `action`.
+        - `voice_call` — Starts a voice call. Accepts `call_validity_period` and `call_context_payload`.
+      oneOf:
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonQuickReply'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonURL'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonCopyCode'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonFlow'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonCatalog'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonMultiProduct'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonOrderDetails'
+        - $ref: '#/components/schemas/WhatsAppSendTemplateButtonVoiceCall'
+      discriminator:
+        propertyName: type
+        mapping:
+          quick_reply: '#/components/schemas/WhatsAppSendTemplateButtonQuickReply'
+          url: '#/components/schemas/WhatsAppSendTemplateButtonURL'
+          copy_code: '#/components/schemas/WhatsAppSendTemplateButtonCopyCode'
+          flow: '#/components/schemas/WhatsAppSendTemplateButtonFlow'
+          catalog: '#/components/schemas/WhatsAppSendTemplateButtonCatalog'
+          multi_product: '#/components/schemas/WhatsAppSendTemplateButtonMultiProduct'
+          order_details: '#/components/schemas/WhatsAppSendTemplateButtonOrderDetails'
+          voice_call: '#/components/schemas/WhatsAppSendTemplateButtonVoiceCall'
     WhatsAppSendTemplate:
       title: WhatsAppSendTemplate
       description: The template to send and the values for its dynamic parts. Consumed in `template` by `whatsapp_messages_send`.
@@ -22247,10 +22699,12 @@ components:
         name:
           type: string
           description: Name of the template to send, as returned by `whatsapp_templates_list`.
+          minLength: 1
           example: order_shipped
         language:
           type: string
           description: Language code of the template to send, as returned by `whatsapp_templates_list`.
+          minLength: 1
           example: en_US
         placeholders:
           type: array
@@ -22335,6 +22789,7 @@ components:
           type: string
           description: Text of the message.
           minLength: 1
+          pattern: \S
           maxLength: 4096
           example: Your order ships tomorrow morning.
     WhatsAppSendMedia:
@@ -22349,6 +22804,7 @@ components:
           type: string
           format: uri
           maxLength: 2048
+          pattern: ^https://[^/]+
           description: Public `https` URL of the file, without embedded credentials (`user:password@`). WhatsApp downloads the file from it, so it must stay reachable until the message is delivered.
           example: https://example.com/invoices/1001.pdf
         caption:
@@ -22438,12 +22894,14 @@ components:
           type: string
           description: Your ID of the button, returned in `content.button_reply.id` of the `whatsapp.message.received` event when the recipient taps it. Unique within the message.
           minLength: 1
+          pattern: \S
           maxLength: 256
           example: deliver-today
         title:
           type: string
           description: Label of the button, unique within the message. Emojis are supported, Markdown isn't.
           minLength: 1
+          pattern: \S
           maxLength: 20
           example: Today
     WhatsAppSendButtons:
@@ -22464,6 +22922,7 @@ components:
           type: string
           description: Main text of the message.
           minLength: 1
+          pattern: \S
           maxLength: 1024
           example: Your order is ready. When should we deliver it?
         footer:
@@ -22507,12 +22966,14 @@ components:
           type: string
           description: Your ID of the item, returned in `content.list_reply.id` of the `whatsapp.message.received` event when the recipient picks it. Unique within the message.
           minLength: 1
+          pattern: \S
           maxLength: 200
           example: slot-morning
         title:
           type: string
           description: Title of the item.
           minLength: 1
+          pattern: \S
           maxLength: 24
           example: Morning, 9 to 12
         description:
@@ -22559,6 +23020,7 @@ components:
           type: string
           description: Main text of the message.
           minLength: 1
+          pattern: \S
           maxLength: 1024
           example: Pick a time for your delivery.
         footer:
@@ -22570,6 +23032,7 @@ components:
           type: string
           description: Label of the button that opens the list.
           minLength: 1
+          pattern: \S
           maxLength: 20
           example: Choose a slot
         sections:
@@ -24976,6 +25439,24 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/WebhookInUseErrorResponse'
+    CDRSearchBadRequestResponse:
+      description: Request failed. A request parameter is missing or invalid, and `message` names it. When `type` isn't `placed` or `received`, the body has `type` instead of `message`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CDRSearchErrorResponse'
+    CDRSearchUnavailableResponse:
+      description: Returns when the CDR search fails to run, for example while it is temporarily unavailable.
+      headers: {}
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorResponse'
+          examples:
+            default:
+              value:
+                success: false
+                message: Failed to load the call history. Please try again later.
     TooManyRequestsErrorResponse:
       description: Too many requests
       headers:

@@ -426,6 +426,57 @@ def _strip_secret_fields(spec: dict[str, Any]) -> dict[str, Any]:
     return spec
 
 
+SDK_PARAMETER_NAME = "x-fern-parameter-name"
+QueryRenames = dict[tuple[str, str], dict[str, str]]
+
+
+def _use_sdk_parameter_names(spec: dict[str, Any]) -> QueryRenames:
+    """Name each query argument by its SDK name and return the wire name to send for it.
+
+    A Rails array parameter is named ``ids[]`` on the wire, and MCP clients reject or drop a
+    tool argument whose name has brackets. The spec gives the SDK name in
+    ``x-fern-parameter-name``; the tool takes that name and the request carries the wire name.
+    """
+    renames: QueryRenames = {}
+    for path, path_item in (spec.get("paths") or {}).items():
+        if not isinstance(path_item, dict):
+            continue
+        for method in _HTTP_METHODS:
+            op = path_item.get(method)
+            if not isinstance(op, dict) or not op.get("parameters"):
+                continue
+            parameters = []
+            for param in op["parameters"]:
+                sdk_name = param.get(SDK_PARAMETER_NAME) if isinstance(param, dict) else None
+                if (
+                    isinstance(sdk_name, str)
+                    and param.get("in") == "query"
+                    and sdk_name != param.get("name")
+                ):
+                    renames.setdefault((method.upper(), path), {})[sdk_name] = param["name"]
+                    param = {**param, "name": sdk_name}
+                parameters.append(param)
+            op["parameters"] = parameters
+    return renames
+
+
+def _wire_query_names(renames: QueryRenames, base_url: str) -> Any:
+    base_path = re.escape(httpx.URL(base_url).path.rstrip("/"))
+    routes = [
+        (method, re.compile(base_path + re.sub(r"\\\{[^}]*\\\}", "[^/]+", re.escape(path))), names)
+        for (method, path), names in renames.items()
+    ]
+
+    async def rename(request: httpx.Request) -> None:
+        for method, pattern, names in routes:
+            if request.method == method and pattern.fullmatch(request.url.path):
+                params = [(names.get(k, k), v) for k, v in request.url.params.multi_items()]
+                request.url = request.url.copy_with(params=params)
+                return
+
+    return rename
+
+
 def _missing_targets(
     spec: dict[str, Any],
     targets: tuple[tuple[str, str], ...],
@@ -843,6 +894,7 @@ def build_server() -> FastMCP:
     spec = _relax_response_nullability(spec)
     spec = _strip_secret_fields(spec)
     spec = _normalize_tool_schemas(spec)
+    query_renames = _use_sdk_parameter_names(spec)
     require_fragments(_spec_toolsets(spec))
     base_url = os.getenv("WAVIX_API_BASE_URL", "").strip() or DEFAULT_API_BASE_URL
 
@@ -874,6 +926,7 @@ def build_server() -> FastMCP:
         auth=MCPHeaderAuth(allowed_host=httpx.URL(base_url).host),
         timeout=60,
         follow_redirects=True,
+        event_hooks={"request": [_wire_query_names(query_renames, base_url)]},
     )
     analytics_client: analytics._AnalyticsHandle | None = None
 

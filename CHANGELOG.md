@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-28
+
+### Changed
+
+- The bundled API spec is version 3.8.0, and the tool arguments follow it:
+  - `sms_and_mms_sender_ids_create` requires `samples`, with 1 to 3 message examples.
+  - `sms_and_mms_messages_list` declares `inbound` and `outbound` as the allowed values of `type`.
+  - `whatsapp_messages_send` describes each template header and button type separately, with the fields that type requires.
+  - `sip_trunks_update` no longer accepts `null` for `allowed_ips`. Send an array or omit it.
+  - `cdrs_list` and `cdrs_search` declare the `per_page` default the API applies, `100`.
+
+### Fixed
+
+- `my_numbers_delete` with `ids` and `call_recording_list` with `sip_trunks` work again: the server sends the arguments as `ids[]` and `sip_trunks[]`, the form the Wavix API reads. The argument names don't change.
+
 ## [2.0.0] - 2026-12-23
 
 ### Added
@@ -214,7 +229,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Invoice download and 10DLC evidence upload are excluded from the tool surface.
 - The OAuth issuer is advertised without an RFC 8414-breaking trailing slash.
 
-[Unreleased]: https://github.com/Wavix/wavix-mcp-server/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/Wavix/wavix-mcp-server/compare/v2.0.1...HEAD
+[2.0.1]: https://github.com/Wavix/wavix-mcp-server/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.4...v2.0.0
 [1.4.4]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.3...v1.4.4
 [1.4.3]: https://github.com/Wavix/wavix-mcp-server/compare/v1.4.2...v1.4.3
